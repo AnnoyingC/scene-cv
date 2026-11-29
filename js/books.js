@@ -9,6 +9,7 @@
 //   - 合上：倒着放一遍，飞回书架
 import * as THREE from 'three';
 import { sfx } from './sfx.js';
+import { t, lang as uiLang } from './i18n.js';
 
 const COVERS = new URL('../assets/books/covers/', import.meta.url).href;
 // 书单可以是英文也可以是中文：英文字用 EB Garamond（css/style.css 的 @font-face），中文字落到后面的宋体 / 楷体上。
@@ -16,7 +17,8 @@ const COVERS = new URL('../assets/books/covers/', import.meta.url).href;
 const FONT = {
   serif: '"EB Garamond", "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", SimSun, serif',
   pen: '"EB Garamond", "Kaiti SC", "STKaiti", KaiTi, "Songti SC", serif',
-  sans: '"Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif',
+  // 阅读卡上的标签跟着界面语言：日文界面先用日文字体（汉字写法不一样）
+  get sans() { return `"Helvetica Neue", Helvetica, Arial, ${/^ja/i.test(uiLang) ? '"Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", ' : ''}"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif`; },
 };
 const FONTS_USED = ['500 20px "EB Garamond"', 'italic 400 20px "EB Garamond"'];
 // 有没有中文（日文）字：有就按中文排（竖排书脊、按字断行、书名号），没有就按英文排
@@ -154,7 +156,7 @@ function paintJacket(b, dims, img = null) {
   x.fillStyle = bg;
   x.fillRect(0, 0, W, H);
   const style = img ? 'image' : b.style;
-  const title = b.title || 'Untitled', author = b.author || '';
+  const title = b.title || t('book.untitled'), author = b.author || '';
 
   if (style === 'image') {
     const r = Math.min(bw / img.width, H / img.height); // Preserve the lettering at the edges of the original jacket.
@@ -337,10 +339,10 @@ function gutter(x, W, H, side) {
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
 }
-// 读书状态：Finished Nov 2024 / Reading · 46%。data-read 写读完的月份（"Nov 2024"），只知道读完了写 "done"
+// 读书状态：Finished Nov 2024 / Reading · 46%（按界面语言写）。data-read 写读完的月份（"Nov 2024"），只知道读完了写 "done"
 export function readStatus(b) {
-  if (b.read) return ['done', '读完'].includes(b.read) ? 'Finished' : `Finished ${b.read}`;
-  if (b.progress != null) return b.progress < 3 ? 'Just started' : `Reading · ${Math.round(b.progress)}%`;
+  if (b.read) return ['done', '读完'].includes(b.read) ? t('book.finished') : t('book.finishedOn', { when: b.read });
+  if (b.progress != null) return b.progress < 3 ? t('book.started') : t('book.reading', { pct: Math.round(b.progress) });
   return '';
 }
 // 左页：封面里侧。上面一行钢笔写的读书状态；中间单独印这本书的标志句（blockquote.key），没有就退回到感想（p）
@@ -449,8 +451,8 @@ function paintCard(x, b, W, H, y0, h) {
   x.textAlign = 'center';
   x.textBaseline = 'alphabetic';
   x.font = `500 ${W * 0.036}px ${FONT.serif}`;
-  x.fillText('R E A D I N G   C A R D', x0 + w / 2, y0 + h * 0.15);
-  const rows = [['Title', b.title], ['Author', b.author], ['Publisher', b.publisher], ['Highlights', b.marks ? String(b.marks) : ''], ['Status', readStatus(b)]]
+  x.fillText([...t('card.head').toUpperCase()].join(' '), x0 + w / 2, y0 + h * 0.15, w * 0.9); // 字母之间空一格：R E A D I N G   C A R D
+  const rows = [[t('card.title'), b.title], [t('card.author'), b.author], [t('card.publisher'), b.publisher], [t('card.marks'), b.marks ? String(b.marks) : ''], [t('card.status'), readStatus(b)]]
     .filter(([, v]) => v);
   const rh = (h * 0.76) / Math.max(4, rows.length), ry = y0 + h * 0.22;
   x.textAlign = 'left';
@@ -995,6 +997,14 @@ export function createBooks({ room, scene, camera, books, frame = () => ({ w: 0,
   return {
     entries,
     groups: entries.map((e) => e.group),
+    // 换界面语言：打开着的那本书，摊开的两页重画（读书状态、阅读卡）；别的书下次打开时本来就重画
+    relabel() {
+      if (!rig || !cur || cur.flip) return;
+      for (const tx of pageCache.values()) tx.dispose();
+      pageCache = new Map();
+      rig.inner.map = pageTex(2 * cur.spread);
+      rig.first.map = pageTex(2 * cur.spread + 1);
+    },
     get rig() { return rig?.group || null; },
     update,
     // 书架上悬停：i = null 收回去

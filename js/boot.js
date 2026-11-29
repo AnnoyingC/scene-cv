@@ -11,6 +11,37 @@ const MB = 1e6;
 const el = document.getElementById('boot');
 const $ = (sel) => el?.querySelector(sel);
 const logEl = $('.boot-log span');
+
+// 加载画面上的字（界面语言见 js/i18n.js；这个文件不 import 别的模块、要最先跑，所以几句话自己带着）。
+// 左边那一列只有 12 个字符宽，后面还要跟 " ×4"：中日文一个字占两格，写短一点
+const BOOT = {
+  en: { head: 'SCENECV · LOADING THE ROOM', text: 'text version', light: 'lightmaps', view: 'city view', total: 'total',
+    connecting: 'connecting', manifest: 'reading manifest', fetching: 'fetching {n} files in parallel', unpacking: 'unpacking the room',
+    shaders: 'compiling shaders', ready: 'ready', failed: 'download failed · showing the text version' },
+  'zh-CN': { head: 'SCENECV · 正在布置房间', text: '文字版', light: '光照贴图', view: '窗外城市', total: '合计',
+    connecting: '连接中', manifest: '读取清单', fetching: '并行下载 {n} 个文件', unpacking: '拆开房间',
+    shaders: '编译着色器', ready: '就绪', failed: '下载失败 · 改用文字版' },
+  fr: { head: 'SCENECV · CHARGEMENT DE LA PIÈCE', text: 'version texte', light: 'éclairage', view: 'la ville', total: 'total',
+    connecting: 'connexion', manifest: 'lecture du manifeste', fetching: '{n} fichiers en parallèle', unpacking: 'déballage de la pièce',
+    shaders: 'compilation des shaders', ready: 'prêt', failed: 'échec du téléchargement · version texte' },
+  ja: { head: 'SCENECV · 部屋を準備中', text: 'テキスト版', light: '照明', view: '窓の景色', total: '合計',
+    connecting: '接続中', manifest: 'マニフェストを読み込み中', fetching: '{n} 個のファイルを並列で取得中', unpacking: '部屋を展開中',
+    shaders: 'シェーダーをコンパイル中', ready: '準備完了', failed: 'ダウンロード失敗 · テキスト版を表示' },
+};
+const langKey = (() => {
+  const l = (html.lang || 'en').toLowerCase();
+  return Object.keys(BOOT).find((k) => k.toLowerCase() === l) || Object.keys(BOOT).find((k) => k.split('-')[0] === l.split('-')[0]) || 'en';
+})();
+const say = (k, vars = {}) => (BOOT[langKey][k] ?? BOOT.en[k] ?? k).replace(/\{(\w+)\}/g, (m, v) => vars[v] ?? m);
+if (el) {
+  const head = $('.boot-head span'), link = $('.boot-head a');
+  if (head) head.textContent = say('head');
+  if (link) link.textContent = say('text');
+  for (const k of ['light', 'view', 'total']) { const b = $(`[data-row="${k}"] b`); if (b) b.textContent = say(k); }
+  if (logEl) logEl.textContent = say('connecting');
+  el.lang = langKey;
+  el.classList.add('lang-ready');
+}
 // 三行：模型、光照贴图、窗外夜景（index.html 里先画好空的，版面一开始就是最后的样子）
 const rows = Object.fromEntries(['model', 'light', 'view'].map((k) => {
   const row = $(`[data-row="${k}"]`);
@@ -23,10 +54,10 @@ let started = 0, bytes = [], frame = 0;
 const recv = (n) => { const t = performance.now(); bytes.push([t, n]); while (bytes[0][0] < t - 1500) bytes.shift(); };
 
 export const roomFiles = html.dataset.mode === 'room' && el ? start() : null;
-roomFiles?.catch(() => log('download failed · showing the text version'));
+roomFiles?.catch(() => log(say('failed')));
 
 async function start() {
-  log('reading manifest');
+  log(say('manifest'));
   // Draco 解码器（模型是 Draco 压缩的）：先下进浏览器缓存，js/baked.js 解析模型时直接用（CDN 上带版本号，缓存一年）
   try {
     const draco = import.meta.resolve('three/addons/libs/draco/gltf/');
@@ -48,8 +79,8 @@ async function start() {
     if (!r.files.length) { if (r.row) r.row.hidden = true; continue; }
     if (r.name && r.files.length > 1) r.name.textContent += ` ×${r.files.length}`;
   }
-  log(`fetching ${byName.size} files in parallel`);
-  Promise.all([...byName.values()].map((f) => f.blob)).then(() => log('unpacking the room'), () => {});
+  log(say('fetching', { n: byName.size }));
+  Promise.all([...byName.values()].map((f) => f.blob)).then(() => log(say('unpacking')), () => {});
   draw();
   return { manifest, view, blob: (file) => byName.get(file)?.blob ?? null };
 }
@@ -115,13 +146,13 @@ function draw() {
 
 function log(text) { if (logEl) logEl.textContent = text; }
 
-// room.js：下载完以后的几步（解析模型、编译着色器）也写在最后一行
-export function bootStage(text) { log(text); }
+// room.js：下载完以后的几步（解析模型、编译着色器）也写在最后一行；key 是上面 BOOT 表里的键，不在表里就原样写
+export function bootStage(key) { log(say(key)); }
 
 // room.js：第一帧画好了
 export function bootDone() {
   if (!el) return;
-  log('ready');
+  log(say('ready'));
   el.classList.add('done');
   setTimeout(() => el.remove(), 1200);
 }

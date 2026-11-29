@@ -7,6 +7,7 @@
 // 底栏的按钮直接换到某一份；纸在屏幕上太小就点一下凑近读（整页可以滚动），再点一下或 Esc 拿远；点纸外面 = 放回桌上。
 // 每页纸是 .pp-page（固定 794 × 1123），打开时从内容层复制一份（js/main.js 在个人模式下可能已经换成本地的真实论文）。
 import { sfx } from './sfx.js';
+import { t, translate, onLang } from './i18n.js';
 
 const A4W = 794, A4H = 1123;
 const EASE = { out: 'cubic-bezier(.45,0,.9,.55)', in: 'cubic-bezier(.12,.75,.25,1)', soft: 'cubic-bezier(.2,.75,.25,1)', flip: 'cubic-bezier(.45,0,.4,1)' };
@@ -40,21 +41,23 @@ export function createPapersViewer({ docs: getDocs, top = () => 0, onClose, onTu
   el.className = 'ppx';
   el.hidden = true;
   el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', 'Papers');
+  el.dataset.i18nAttr = 'aria-label:section.papers';
   el.innerHTML = `<div class="ppx-scrim"></div>
     <div class="ppx-stage"><div class="ppx-deck"></div></div>
-    <button type="button" class="ppx-arrow prev" aria-label="Previous page">‹</button>
-    <button type="button" class="ppx-arrow next" aria-label="Next page">›</button>
+    <button type="button" class="ppx-arrow prev" data-i18n-attr="aria-label:papers.prev">‹</button>
+    <button type="button" class="ppx-arrow next" data-i18n-attr="aria-label:papers.next">›</button>
     <div class="ppx-bar">
-      <div class="ppx-docs" role="group" aria-label="Document"></div>
+      <div class="ppx-docs" role="group" data-i18n-attr="aria-label:papers.docs"></div>
       <span class="ppx-count" aria-live="polite"></span>
-      <button type="button" class="ppx-tool ppx-zoom">Read closer</button>
+      <button type="button" class="ppx-tool ppx-zoom">${t('papers.closer')}</button>
       <a class="ppx-tool ppx-pdf" target="_blank" rel="noopener" hidden>PDF ↓</a>
-      <span class="ppx-tip">← → turn pages · click outside to put them down</span>
+      <span class="ppx-tip" data-i18n="papers.tip"></span>
     </div>`;
   const q = (s) => el.querySelector(s);
   const stage = q('.ppx-stage'), deck = q('.ppx-deck'), docsEl = q('.ppx-docs'), countEl = q('.ppx-count');
   const zoomBtn = q('.ppx-zoom'), pdfA = q('.ppx-pdf'), prevBtn = q('.ppx-arrow.prev'), nextBtn = q('.ppx-arrow.next');
+  translate(el); // 按钮的 aria-label（换语言时 js/i18n.js 会把整页带 data-i18n 的都重写）
+  onLang(() => { zoomBtn.textContent = t(zoom ? 'papers.back' : 'papers.closer'); });
 
   let src = [], docs = [], front = 0, S = 1, Z = 1, zoom = false, shown = false, closing = null;
   let chain = Promise.resolve(), pending = 0;
@@ -62,6 +65,7 @@ export function createPapersViewer({ docs: getDocs, top = () => 0, onClose, onTu
   // ---------- 从内容层复制 ----------
   const pageCopy = (p, look = '') => { // look：'is-through' 背面透过来的字（镜像），'is-ghost' 翻起来那一角的背面（反射已经镜像过了）
     const c = p.cloneNode(true);
+    c.lang = p.closest('[lang]')?.getAttribute('lang') || ''; // 这一份是哪种语言（中日文版本换字体、行距，见 css/style.css）
     for (const img of c.querySelectorAll('img')) img.loading = 'eager';
     if (look) { c.classList.add(look); c.setAttribute('aria-hidden', 'true'); }
     return c;
@@ -360,7 +364,7 @@ export function createPapersViewer({ docs: getDocs, top = () => 0, onClose, onTu
     countEl.textContent = D ? `${D.offset + D.page + 1} / ${total()}` : '';
     for (const b of docsEl.children) b.setAttribute('aria-pressed', String(Number(b.dataset.doc) === front));
     prevBtn.disabled = nextBtn.disabled = total() < 2;
-    zoomBtn.textContent = zoom ? 'Hold back' : 'Read closer';
+    zoomBtn.textContent = t(zoom ? 'papers.back' : 'papers.closer');
     pdfA.hidden = !D?.pdf;
     if (D?.pdf) pdfA.href = D.pdf;
   }

@@ -5,6 +5,7 @@ import { createNav } from './nav.js';
 import { createMusicPlayer } from './music.js';
 import { MUSIC_TRACKS } from './music-tracks.js';
 import { createAchievements } from './achievements.js';
+import { createLangPicker } from './lang-picker.js';
 
 const html = document.documentElement;
 
@@ -14,6 +15,12 @@ function plain(reason) {
   html.classList.add('is-plain');
   document.getElementById('room').hidden = true;
   if (reason === 'soft') document.getElementById('try-room').hidden = false;
+  // 界面语言：标题下面一行，几种语言并排（js/lang-picker.js）
+  const hero = document.querySelector('#content .hero');
+  if (hero && !hero.querySelector('.lang-line')) {
+    const line = createLangPicker({ kind: 'line' });
+    if (line) hero.querySelector('.tagline')?.after(line) ?? hero.append(line);
+  }
   // A hash is an element id, not a CSS selector; malformed input must not break fallback.
   let id = location.hash.slice(1);
   try { id = decodeURIComponent(id); } catch { /* Keep the literal id. */ }
@@ -36,6 +43,14 @@ const pageFit = new ResizeObserver((es) => { for (const e of es) e.target.style.
 const fitPages = () => document.querySelectorAll('#papers .pp-frame').forEach((f) => pageFit.observe(f));
 fitPages();
 const PERSONAL = new URLSearchParams(location.search).has('personal') || document.documentElement.hasAttribute('data-personal');
+// 个人内容换进来以后，这一块就只有这一份了：模板里别的语言版本（js/i18n.js pickVersions）删掉，留下的这份一定显示
+const onlyVersion = (el) => {
+  if (!el?.dataset.l10n) return;
+  for (const sib of [...el.parentElement.children]) if (sib !== el && sib.dataset.l10n === el.dataset.l10n) sib.remove();
+  delete el.dataset.l10n;
+  el.removeAttribute('lang');
+  el.hidden = false;
+};
 const local = (path, as) => (PERSONAL ? fetch(new URL(path, import.meta.url), { cache: 'no-cache' })
   .then((r) => (r.ok ? r[as]() : null)).catch(() => null) : Promise.resolve(null));
 const personal = Promise.all([
@@ -53,7 +68,7 @@ const personal = Promise.all([
     const t = document.createElement('template');
     t.innerHTML = html;
     const items = t.content.querySelectorAll('li');
-    if (items.length) list.replaceChildren(...items);
+    if (items.length) { list.replaceChildren(...items); onlyVersion(list); }
   }),
   local('../assets/resume/contact.html', 'text').then((html) => {
     const list = document.querySelector('#online .links');
@@ -61,7 +76,7 @@ const personal = Promise.all([
     const t = document.createElement('template');
     t.innerHTML = html;
     const items = t.content.querySelectorAll('li');
-    if (items.length) list.replaceChildren(...items);
+    if (items.length) { list.replaceChildren(...items); onlyVersion(list); }
   }),
   // 封面按书名对：先换好书单再对封面
   Promise.all([local('../assets/books/books.html', 'text').then((html) => {
@@ -90,7 +105,7 @@ if (mode !== 'room') {
 } else {
   html.classList.add('is-room');
   // 没配曲目（js/music-tracks.js 是空的）就不放播放器，唱机上的唱片空着
-  const music = MUSIC_TRACKS.length ? createMusicPlayer({ vinyl: true, collapsed: true, lang: 'en' }) : null; // 唱片卡片收着，点唱机才打开；界面英文
+  const music = MUSIC_TRACKS.length ? createMusicPlayer({ vinyl: true, collapsed: true }) : null; // 唱片卡片收着，点唱机才打开；字跟着界面语言（js/i18n.js）
   import('./room.js')
     .then((m) => personal.then(() => m.start(readContent(), { nav, music, achievements, personal: PERSONAL })))
     .catch((err) => { music?.destroy(); console.error('3D 房间加载失败，改用静态版', err); plain(); });

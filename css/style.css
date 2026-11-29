@@ -9,15 +9,25 @@
 @font-face { font-family: "UnifrakturMaguntia"; src: url("../assets/fonts/unifraktur-maguntia.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Caveat"; src: url("../assets/fonts/caveat.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
+/* 字体按语言分（js/i18n.js 把界面语言写在 <html lang>，内容层 <main id="content"> 保留网站主人写的语言）：
+   拉丁字母先用 Cinzel / EB Garamond，中文落到宋体，日文落到明朝（日文汉字的写法和中文不一样，不能共用一套）。
+   [lang] 那一条：每个写了 lang 的元素先恢复成默认，下面 :lang(ja) 再改成日文的，内容层是英文时不会跟着界面变成日文字体 */
+:root, [lang] {
+  --display: "Cinzel", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  --serif: "EB Garamond", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
+  --sans: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+}
+:lang(ja) {
+  --display: "Cinzel", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif JP", serif;
+  --serif: "EB Garamond", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif JP", Georgia, serif;
+  --sans: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "YuGothic", "Noto Sans JP", system-ui, sans-serif;
+}
 :root {
-  --display: "Cinzel", "Songti SC", "STSong", "Noto Serif SC", serif;
-  --serif: "EB Garamond", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
   --bg: #f5f2ec;
   --fg: #1d1b18;
   --muted: #6b655c;
   --accent: #b4532a;
   --line: rgba(0, 0, 0, 0.1);
-  --sans: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #14130f; --fg: #ece7de; --muted: #a29a8c; --accent: #e58a5c; --line: rgba(255, 255, 255, 0.1); }
@@ -449,11 +459,12 @@ h2 { font-size: 14px; letter-spacing: 0.12em; color: var(--muted); font-weight: 
 /* 论文第 2、3 页 */
 .pp-page .pipe { margin: 0 0 14px; }
 .pp-page .pipe-row { display: flex; align-items: stretch; gap: 8px; }
-.pp-page .pb { flex: 1; display: grid; place-content: center; border: 1.5px solid #3b4a5a; background: #e2e8ed; padding: 16px 6px; text-align: center; font-size: 13px; font-weight: 700; }
+/* 方框里是一行字（带下标）加一行小字：用普通的块排，竖直居中靠 align-content（grid 会把每段字、每个下标拆成一格，竖着排开） */
+.pp-page .pb { flex: 1 1 0; min-width: 0; display: block; align-content: center; border: 1.5px solid #3b4a5a; background: #e2e8ed; padding: 16px 6px; text-align: center; font-size: 13px; font-weight: 700; }
 .pp-page .pb small { display: block; font-weight: 400; font-size: 11px; }
 .pp-page .pb.img { background: linear-gradient(180deg, #aebccb 0 50%, #8b7b66 50%); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
 .pp-page .pa { align-self: center; font-size: 20px; }
-.pp-page .loop { margin: 0 auto; width: 74%; height: 20px; border: 1.5px dashed #3b4a5a; border-top: 0; display: grid; place-items: end center; font-size: 11px; font-style: italic; padding-bottom: 2px; }
+.pp-page .loop { margin: 0 auto; width: 74%; height: 20px; border: 1.5px dashed #3b4a5a; border-top: 0; display: block; align-content: end; text-align: center; font-size: 11px; font-style: italic; padding-bottom: 2px; }
 .pp-page .pipe figcaption, .pp-page .bt caption { font-size: 12px; line-height: 1.32; text-align: justify; margin-top: 8px; }
 .pp-page .eq { text-align: center; margin: 7px 0; position: relative; font-size: 13.5px; }
 .pp-page .eq span { position: absolute; right: 0; }
@@ -583,7 +594,8 @@ h2 { font-size: 14px; letter-spacing: 0.12em; color: var(--muted); font-weight: 
 }
 
 /* ---------- 关于：电脑菜单的内容（3D 版画在旧电脑屏幕上，js/pc.js）；纯文字版按页面语言只显示一份 ---------- */
-html:lang(zh) #about .pc-menu:not(:lang(zh)), html:not(:lang(zh)) #about .pc-menu:lang(zh) { display: none; }
+/* 内容的几种语言版本（js/i18n.js pickVersions）：不是现在这种语言的那几份藏起来（有的块自己写了 display，这里要压过它） */
+#content [data-l10n][hidden] { display: none !important; }
 #about .pc-menu article { margin-top: 28px; }
 #about .pc-menu h3 { margin: 0 0 8px; font-size: 18px; }
 #about .pc-menu article > p { margin: 0 0 10px; }
@@ -766,3 +778,116 @@ main h1, main h2 { font-family: var(--display); letter-spacing: 0.04em; }
 .phone-text::placeholder, .phone-from::placeholder { color: rgba(246, 239, 226, 0.4); font-style: italic; }
 .phone-hint { margin: 10px 0 0; color: rgba(246, 239, 226, 0.5); font-size: 12px; text-shadow: 0 1px 3px #000; }
 @media (max-width: 600px) { .phone-from { font-size: 13px; } .phone-hint { display: none; } }
+
+/* ---------- 换界面语言（js/lang-picker.js）。3D 版：底部那行最后一项，点开往上弹出；纯文字版：标题下面一行 ---------- */
+.lang-pick { position: relative; display: inline-block; }
+.lang-list {
+  position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); z-index: 3;
+  display: flex; flex-direction: column; min-width: 128px; padding: 5px; border-radius: 9px;
+  background: rgba(10, 10, 14, 0.9); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+}
+.lang-list[hidden] { display: none; }
+.lang-list button {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 0; border-radius: 6px; background: transparent;
+  color: rgba(240, 230, 210, 0.72); font: 15px var(--serif); text-align: left; white-space: nowrap; cursor: pointer;
+}
+.lang-list button::before { content: ""; width: 5px; height: 5px; border-radius: 50%; flex: none; } /* 现在的那种前面一个小圆点 */
+.lang-list button[aria-current="true"] { color: #f2e9d8; }
+.lang-list button[aria-current="true"]::before { background: #e8b04a; }
+.lang-list button:hover, .lang-list button:focus-visible { background: rgba(255, 255, 255, 0.1); color: #f2e9d8; outline: none; }
+.lang-line { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.lang-line button { padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lang-line button:hover { color: var(--fg); text-decoration: underline; }
+.lang-line button[aria-current="true"] { color: var(--fg); font-weight: 600; cursor: default; text-decoration: none; }
+.lang-line button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 不是英文时，js/i18n.js 换好字以前先把页面上原样写着的英文藏一下（index.html 头部的小脚本加 i18n-wait，最多 4 秒） */
+.i18n-wait #help, .i18n-wait #try-room, .i18n-wait #leave-message, .i18n-wait #credits .intro, .i18n-wait #content > section > h2 { visibility: hidden; }
+.i18n-wait .boot:not(.lang-ready) .boot-term { visibility: hidden; }
+
+/* ---------- 中文、日文界面的排版。中日文的字把整个字框占满，同样字号看上去比英文大、比英文密：
+   导航栏、标签上给英文大写字母加的宽字距收一些，正文小一号；中日文没有真斜体（浏览器会把字硬拧斜），斜体一律换成正体 ---------- */
+:root:is(:lang(zh), :lang(ja)) .topbar .tabs a { font-size: 14.5px; font-weight: 500; letter-spacing: 0.1em; padding-right: calc(10px - 0.1em); }
+:root:is(:lang(zh), :lang(ja)) .topbar .tabs a.is-locked::after,
+:root:is(:lang(zh), :lang(ja)) .achv-menu,
+:root:is(:lang(zh), :lang(ja)) .phone-text::placeholder,
+:root:is(:lang(zh), :lang(ja)) .phone-from,
+:root:is(:lang(zh), :lang(ja)) .phone-from::placeholder { font-style: normal; }
+:root:is(:lang(zh), :lang(ja)) .hint { font-size: 14px; letter-spacing: 0.03em; }
+:root:is(:lang(zh), :lang(ja)) .help { font-size: 14px; letter-spacing: 0.04em; }
+:root:is(:lang(zh), :lang(ja)) .back { font-size: 14px; letter-spacing: 0.06em; }
+:root:is(:lang(zh), :lang(ja)) .achv-kicker { font-size: 11.5px; letter-spacing: 0.24em; }
+:root:is(:lang(zh), :lang(ja)) .achv-title { font-size: 17px; font-weight: 600; letter-spacing: 0.12em; }
+:root:is(:lang(zh), :lang(ja)) .achv-desc { font-size: 13.5px; letter-spacing: 0.02em; margin-top: 4px; }
+:root:is(:lang(zh), :lang(ja)) .achv-menu { font-size: 12.5px; letter-spacing: 0.02em; }
+:root:is(:lang(zh), :lang(ja)) .panel h2 { letter-spacing: 0.08em; }
+:root:lang(ja) { line-break: strict; } /* 日文的禁则：小的假名、长音、句读不放在行首 */
+@media (max-width: 600px) {
+  :root:is(:lang(zh), :lang(ja)) .topbar .tabs a { font-size: clamp(12.5px, 3.5vw, 14.5px); letter-spacing: 0.06em; padding-right: 0; }
+  :root:is(:lang(zh), :lang(ja)) .help { font-size: 13.5px; }
+  /* 法文的六个词比英文长三成（À propos、Publications…）：手机上一行放不下就挤在一起，去掉字距、字号跟着屏宽再小一档 */
+  :root:lang(fr) .topbar .tabs a { font-size: clamp(10px, 2.9vw, 13px); letter-spacing: 0; }
+}
+
+/* ---------- 桌上那摞纸的中文、日文版本（index.html #papers 里 lang="zh-CN" / "ja" 的几份，js/i18n.js 按界面语言挑一份）。
+   正文宋体 / 明朝，标题、图注这些原来用无衬线的地方用黑体 / ゴシック，报纸大标题用粗宋 / 粗明朝，导语、图片说明用楷体；
+   中日文没有斜体，原来斜着排的（摘要、图注、导语）一律正体；行距比英文松，段首空两格（日文空一格）；不做首字下沉 ---------- */
+.pp-page:lang(zh) {
+  --pp-serif: "Times New Roman", Times, "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+  --pp-sans: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --pp-head: Georgia, "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", serif;
+  --pp-soft: Georgia, "Kaiti SC", "STKaiti", KaiTi, "Songti SC", serif;
+  --pp-hand: "Caveat", "Kaiti SC", "STKaiti", KaiTi, cursive;
+  --pp-indent: 2em;
+}
+.pp-page:lang(ja) {
+  --pp-serif: "Times New Roman", Times, "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --pp-sans: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --pp-head: Georgia, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  --pp-soft: Georgia, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  --pp-hand: "Caveat", "Klee", "Klee One", "Hiragino Maru Gothic ProN", cursive;
+  --pp-indent: 1em;
+}
+.pp-page:is(:lang(zh), :lang(ja)) :is(.abs, .deck, .cap, .jump, .pull, figcaption) { font-style: normal; }
+.pp-page:is(:lang(zh), :lang(ja)) .pen { font-family: var(--pp-hand); font-size: 21px; }
+.ppx-tab:lang(zh) { font: 600 19px/1 "Caveat", "Kaiti SC", "STKaiti", KaiTi, cursive; }
+.ppx-tab:lang(ja) { font: 600 18px/1 "Caveat", "Klee", "Klee One", cursive; }
+
+/* 会议论文 */
+.pp-conf:is(:lang(zh), :lang(ja)) { font-family: var(--pp-serif); }
+.pp-conf:is(:lang(zh), :lang(ja)) :is(.t, .cols .h, .labs, .pb, .loop) { font-family: var(--pp-sans); }
+.pp-conf:is(:lang(zh), :lang(ja)) .loop { font-style: normal; }
+.pp-conf:is(:lang(zh), :lang(ja)) .t { font-size: 21px; line-height: 1.4; letter-spacing: 0.02em; }
+.pp-conf:is(:lang(zh), :lang(ja)) .au, .pp-conf:is(:lang(zh), :lang(ja)) .af { letter-spacing: 0.03em; }
+.pp-conf:is(:lang(zh), :lang(ja)) .teaser figcaption { line-height: 1.55; }
+.pp-conf:is(:lang(zh), :lang(ja)) .cols { font-size: 12.2px; line-height: 1.62; }
+.pp-conf:is(:lang(zh), :lang(ja)) .cols p { text-indent: var(--pp-indent); }
+.pp-conf:is(:lang(zh), :lang(ja)) .cols .h { font-size: 13.4px; margin: 10px 0 5px; }
+
+/* 期刊论文 */
+.pp-jour:is(:lang(zh), :lang(ja)) { font-family: var(--pp-serif); }
+.pp-jour:is(:lang(zh), :lang(ja)) :is(.top, .t, .au, .meta, .cols .h, figcaption, .foot, .mh, .bm) { font-family: var(--pp-sans); }
+.pp-jour:is(:lang(zh), :lang(ja)) .t { font-size: 27px; font-weight: 700; line-height: 1.32; letter-spacing: 0.01em; }
+.pp-jour:is(:lang(zh), :lang(ja)) .sum { font-size: 13.4px; line-height: 1.7; }
+.pp-jour:is(:lang(zh), :lang(ja)) .cols { font-size: 12.8px; line-height: 1.76; }
+.pp-jour:is(:lang(zh), :lang(ja)) .cols.small { font-size: 10.8px; line-height: 1.62; }
+.pp-jour:is(:lang(zh), :lang(ja)) .cols p, .pp-jour:is(:lang(zh), :lang(ja)) .cols p.first { text-indent: var(--pp-indent); }
+.pp-jour:is(:lang(zh), :lang(ja)) figcaption { line-height: 1.55; }
+
+/* 报纸 */
+.pp-news:is(:lang(zh), :lang(ja)) { font-family: var(--pp-serif); }
+.pp-news:is(:lang(zh), :lang(ja)) :is(.ear, .dl, .kicker, .by, .folio, .jumpfrom, .side h4, .box h4, .bh, .cap b, .pull span) { font-family: var(--pp-sans); letter-spacing: 0.08em; }
+.pp-news:is(:lang(zh), :lang(ja)) .folio .fmast { font-family: "UnifrakturMaguntia", "Old English Text MT", serif; letter-spacing: 0; }
+.pp-news:is(:lang(zh), :lang(ja)) .hl { font-family: var(--pp-head); font-weight: 900; font-size: 42px; line-height: 1.2; letter-spacing: 0.02em; }
+.pp-news:is(:lang(zh), :lang(ja)) .hl2 { font-family: var(--pp-head); font-weight: 900; font-size: 31px; line-height: 1.24; letter-spacing: 0.02em; }
+.pp-news:is(:lang(zh), :lang(ja)) .deck { font-family: var(--pp-soft); font-size: 16px; line-height: 1.5; }
+.pp-news:is(:lang(zh), :lang(ja)) .cap { font-family: var(--pp-soft); line-height: 1.45; }
+.pp-news:is(:lang(zh), :lang(ja)) :is(.story, .story2) { font-size: 12px; line-height: 1.64; }
+.pp-news:lang(ja) :is(.story, .story2) { font-size: 11.6px; line-height: 1.58; } /* 日文同样的意思字数多一些：小半号，四栏才放得下 */
+.pp-news:is(:lang(zh), :lang(ja)) :is(.story, .story2) p { text-indent: var(--pp-indent); }
+.pp-news:is(:lang(zh), :lang(ja)) :is(.story, .story2) p.dc::first-letter { float: none; font: inherit; padding: 0; }
+.pp-news:is(:lang(zh), :lang(ja)) :is(.story, .story2) .jump { text-indent: 0; font-family: var(--pp-soft); }
+.pp-news:is(:lang(zh), :lang(ja)) :is(.side h5, .side .wx strong, .pull, .ad, .box.nums b) { font-family: var(--pp-head); }
+.pp-news:is(:lang(zh), :lang(ja)) .pull { font-size: 16px; line-height: 1.45; }
+.pp-news:is(:lang(zh), :lang(ja)) :is(.side, .side2) { line-height: 1.5; }

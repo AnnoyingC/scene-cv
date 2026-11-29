@@ -1,4 +1,5 @@
 // 从 HTML 内容层读出网站数据，交给 3D 房间。内容和画面分开：改内容只改 HTML，不碰 3D 代码。
+import { t } from './i18n.js';
 const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
 
 // The personal list can replace the sample after the initial document has loaded.
@@ -17,7 +18,9 @@ if (shelfList) {
         const group = document.createElement('details');
         group.className = 'highlights';
         const summary = document.createElement('summary');
-        summary.textContent = `${quotes.length} highlight${quotes.length === 1 ? '' : 's'}`;
+        summary.dataset.i18n = 'plain.highlights'; // 换界面语言时 js/i18n.js 照着重写
+        summary.dataset.i18nVars = JSON.stringify({ n: quotes.length });
+        summary.textContent = t('plain.highlights', { n: quotes.length });
         quotes[0].before(group);
         group.append(summary, ...quotes);
       }
@@ -90,16 +93,19 @@ export function readContent(doc = document) {
       return { src, board: src.replace(/\.webp$/, '.board.webp'), alt: img?.alt || '', caption: text(li.querySelector('p')) };
     }),
     // 答录机里的留言（js/answering.js）：时间、说的话、谁说的（名字 + 身份）、可选的录音
-    messages: [...doc.querySelectorAll('#messages li')].map((li) => {
+    // 留言、联系方式可以有几种语言版本（js/i18n.js pickVersions）：只读现在显示的那份
+    messages: [...doc.querySelectorAll('#messages ol:not([hidden]) > li')].map((li) => {
       const from = li.querySelector('.from');
       const name = text(from?.querySelector('b'));
+      const rest = text(from).slice(name.length), lead = rest.match(/^[\s,，、·—-]*/)[0];
       return {
         when: li.dataset.when || '', text: text(li.querySelector('blockquote')), name,
-        role: text(from).slice(name.length).replace(/^[\s,，·—-]+/, ''),
+        role: rest.slice(lead.length),
+        sep: lead.trim() || ',', // 名字和身份之间原来用的标点（英文逗号、中文逗号、日文顿号），答录机字幕照着接
         audio: li.dataset.audio ? new URL(li.dataset.audio, doc.baseURI).href : '',
       };
     }).filter((m) => m.text),
-    links: [...doc.querySelectorAll('#online li')].map((li) => {
+    links: [...doc.querySelectorAll('#online ul:not([hidden]) > li')].map((li) => {
       const a = li.querySelector('a');
       return { label: text(a), url: a?.href || '', handle: text(li.querySelector('span')) };
     }),

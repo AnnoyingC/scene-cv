@@ -1,25 +1,20 @@
 // 唱片卡片和播放器（点唱机打开）。房间加载好以后自动放第一张唱片（见 autoplay）；音频到要放的时候才下载，不影响 3D 首屏。
 import { createVinylAudio } from './vinyl-audio.js';
 import { MUSIC_TRACKS } from './music-tracks.js';
+import { t, onLang, lang as uiLang } from './i18n.js';
 
 const VOLUME_KEY = 'scenecv.music.volume';
 const TRACK_KEY = 'scenecv.music.track';
 const AUTO_KEY = 'scenecv.music.auto'; // 访客自己按了暂停：记成 off，下次来不自动放
 
-// 界面文字：zh / en（lang 选一种）
-const TEXT = {
-  zh: { player: '场景配乐', close: '收起唱片', records: '选择唱片', play: '▶ 播放', pause: 'Ⅱ 暂停', cancel: '■ 取消', ariaPlay: '播放配乐',
-    ariaPause: '暂停配乐', ariaCancel: '取消加载配乐', volume: '音量', ariaVolume: '配乐音量', tone: '音色', ariaTone: '黑胶音色', vinylOn: '黑胶 · 开',
-    plain: '原声', swap: '换唱片：', loading: '正在加载…', again: '请再次点击播放。', failed: '音频暂时无法播放，点击重试。', buffering: '正在缓冲…' },
-  en: { player: 'Soundtrack', close: 'Close', records: 'Choose a record', play: '▶ Play', pause: 'Ⅱ Pause', cancel: '■ Cancel', ariaPlay: 'Play music',
-    ariaPause: 'Pause music', ariaCancel: 'Stop loading', volume: 'Volume', ariaVolume: 'Music volume', tone: 'Sound', ariaTone: 'Vinyl sound', vinylOn: 'Vinyl · on',
-    plain: 'Clean', swap: 'Play record: ', loading: 'Loading…', again: 'Tap play again.', failed: 'Could not play the audio. Tap to retry.', buffering: 'Buffering…' },
-};
+// 界面文字在字表里（js/i18n/*.js 的 music.*），跟着界面语言走；T.play 这样取，取的时候才查，换语言后自然是新的
+const T = new Proxy({}, { get: (_, k) => t('music.' + String(k)) });
 
-// collapsed：一开始收起来，调 openCard() 才显示（点唱机打开），不再摆弄就自己收起来，右上角也有关掉的按钮；lang：界面文字 zh / en
-export function createMusicPlayer({ host = document.getElementById('room'), vinyl = false, collapsed = false, lang = 'zh' } = {}) {
-  const T = TEXT[lang] || TEXT.zh;
-  const nameOf = (it) => (lang === 'en' && it.titleEn) || it.title, artistOf = (it) => (lang === 'en' && it.artistEn) || it.artist;
+// collapsed：一开始收起来，调 openCard() 才显示（点唱机打开），不再摆弄就自己收起来，右上角也有关掉的按钮
+// 曲目名：title 是主名；写了 titleEn / artistEn 的话，非中文界面用它（title 写中文、titleEn 写英文）
+export function createMusicPlayer({ host = document.getElementById('room'), vinyl = false, collapsed = false } = {}) {
+  const zh = () => /^zh/i.test(uiLang);
+  const nameOf = (it) => (!zh() && it.titleEn) || it.title, artistOf = (it) => (!zh() && it.artistEn) || it.artist;
   const audio = document.createElement('audio');
   audio.preload = 'none';
   audio.loop = true;
@@ -46,10 +41,10 @@ export function createMusicPlayer({ host = document.getElementById('room'), viny
     <div class="music-records" role="group" aria-label="${T.records}"></div>
     <div class="music-controls">
       <button class="music-toggle" type="button" aria-label="${T.ariaPlay}" aria-pressed="false">${T.play}</button>
-      <label class="music-volume">${T.volume} <input type="range" min="0" max="100" step="1" aria-label="${T.ariaVolume}"></label>
+      <label class="music-volume"><span class="music-volume-text">${T.volume}</span> <input type="range" min="0" max="100" step="1" aria-label="${T.ariaVolume}"></label>
       <output class="music-level"></output>
     </div>
-    <div class="music-tone"><span>${T.tone}</span><button class="music-effect" type="button" aria-label="${T.ariaTone}">${T.ariaTone}</button></div>
+    <div class="music-tone"><span class="music-tone-text">${T.tone}</span><button class="music-effect" type="button" aria-label="${T.ariaTone}">${T.ariaTone}</button></div>
     <p class="music-status" role="status" hidden></p>`;
   const title = player.querySelector('.music-title');
   const artist = player.querySelector('.music-artist');
@@ -58,13 +53,14 @@ export function createMusicPlayer({ host = document.getElementById('room'), viny
     const record = document.createElement('button');
     record.type = 'button';
     record.className = 'music-record';
-    record.setAttribute('aria-label', `${T.swap}${nameOf(item)}`);
+    record.setAttribute('aria-label', t('music.swap', { name: nameOf(item) }));
     record.title = nameOf(item);
     record.style.setProperty('--record-label', item.label.color);
     const disc = document.createElement('span');
     disc.className = 'music-record-disc';
     disc.setAttribute('aria-hidden', 'true');
     const name = document.createElement('span');
+    name.className = 'music-record-name';
     name.textContent = nameOf(item);
     record.append(disc, name);
     record.addEventListener('click', () => selectTrack(item.id));
@@ -129,6 +125,25 @@ export function createMusicPlayer({ host = document.getElementById('room'), viny
     button.setAttribute('aria-pressed', String(playing || pending));
     player.classList.toggle('is-playing', playing && !pending);
   }
+  // 换界面语言：卡片上所有的字重写一遍（状态行那句提示等下一次自己换）
+  onLang(() => {
+    player.setAttribute('aria-label', T.player);
+    player.querySelector('.music-close')?.setAttribute('aria-label', T.close);
+    records.setAttribute('aria-label', T.records);
+    player.querySelector('.music-volume-text').textContent = T.volume;
+    slider.setAttribute('aria-label', T.ariaVolume);
+    player.querySelector('.music-tone-text').textContent = T.tone;
+    effect.setAttribute('aria-label', T.ariaTone);
+    effect.textContent = vinyl && !effect.disabled ? T.vinylOn : T.plain;
+    recordButtons.forEach((record, i) => {
+      const item = MUSIC_TRACKS[i];
+      record.setAttribute('aria-label', t('music.swap', { name: nameOf(item) }));
+      record.title = nameOf(item);
+      record.querySelector('.music-record-name').textContent = nameOf(item);
+    });
+    showTrack();
+    update();
+  });
   function pause() {
     ++requestId;
     pending = false;

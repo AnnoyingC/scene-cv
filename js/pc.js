@@ -16,7 +16,8 @@ import * as THREE from 'three';
 import { makeCanvas } from './tapes/util.js';
 import { sfx } from './sfx.js';
 import { Screensaver } from './screensaver.js';
-import { PAL as P, px, pxW, pxOK, bayerPatterns, dotPattern, BitmapText } from './pc-pixel.js';
+import { PAL as P, px, pxW, pxOK, bayerPatterns, dotPattern, BitmapText, SANS } from './pc-pixel.js';
+import { t, fit, lang as uiLang } from './i18n.js';
 
 const SAVER_IDLE = 60, SAVER_IN = 0.9, SAVER_OUT = 0.4; // 离开多久回到屏保；盖上、溶掉各要多久（秒）
 const TYPE_CPS = 90, PREVIEW_CPS = 600;                   // 打字速度：打开的一页、预览（字 / 秒）
@@ -58,18 +59,16 @@ function frame(c, { x, y, w, h }) {
   for (const [X, Y] of [[x - 2, y - 2], [x + w - 4, y - 2], [x - 2, y + h - 4], [x + w - 4, y + h - 4]]) { rect(c, X, Y, 6, 6, P.amber); rect(c, X + 2, Y + 2, 2, 2, P.ink); }
 }
 
-const UI = {
-  zh: {
-    menu: '↑↓ 选择 · ENTER 打开 · 点一下也行', list: '↑↓ 选择 · ENTER 打开 · ESC 返回', doc: '↓ ENTER 下一页 · ↑ 上一页 · ESC 返回',
-    docEnd: '点右边换一条 · ESC 返回', docPlay: 'ENTER 在电视上播放 · ESC 返回', updated: '更新于', play: '在电视上播放', back: '返回',
-    hOpen: '打开', hPlay: '在电视上播放', hBack: '返回', hLang: '切换语言', hSkip: '点一下显示全部', hNext: '下一页',
-  },
-  en: {
-    menu: '↑↓ select · ENTER open · or click', list: '↑↓ select · ENTER open · ESC back', doc: '↓ ENTER next page · ↑ previous · ESC back',
-    docEnd: 'Pick another on the right · ESC back', docPlay: 'ENTER play on the TV · ESC back', updated: 'Updated', play: 'Play on the TV', back: 'Back',
-    hOpen: 'Open', hPlay: 'Play on the TV', hBack: 'Back', hLang: 'Switch language', hSkip: 'Click to show all', hNext: 'Next page',
-  },
+// 屏幕上的操作提示在字表里（js/i18n/*.js 的 pc.*）。按屏幕上那份菜单的语言取，屏幕里的字是一种语言
+const UI_KEYS = ['menu', 'list', 'doc', 'docEnd', 'docPlay', 'play', 'back', 'hOpen', 'hPlay', 'hBack', 'hLang', 'hSkip', 'hNext'];
+const uiCache = new Map();
+const uiFor = (L) => {
+  const k = (fit(L) || 'en') + '|' + uiLang; // 字表不会变，界面语言变了也重建一次（菜单的语言不在字表里时退回界面语言）
+  if (!uiCache.has(k)) uiCache.set(k, Object.fromEntries(UI_KEYS.map((key) => [key, t('pc.' + key, {}, fit(L) || uiLang)])));
+  return uiCache.get(k);
 };
+// 日文菜单用日文字体（汉字的写法和中文不一样）
+const JA_SANS = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans CJK JP","Noto Sans JP",';
 
 export class PCScreen {
   constructor({ name, tagline, about = [], pcMenus = [] }, { canPlay = () => false, onPlay = null } = {}, W = 1280, H = 960) {
@@ -84,14 +83,16 @@ export class PCScreen {
     this.tx = this.tmp.getContext('2d');
     this.pats = bayerPatterns(this.tx, 2);
     this.bt = new BitmapText();
-    this.name = (name || 'Guest').trim();
+    this.name = (name || t('pc.guest')).trim();
     const fallback = [...(tagline ? [tagline] : []), ...about];
     this.menus = pcMenus.length ? pcMenus : [{
       lang: document.documentElement.lang || 'en', label: '',
-      items: [{ cmd: 'ABOUT', title: 'About', updated: '', paras: fallback.length ? fallback : [this.name], entries: [] }],
+      items: [{ cmd: 'ABOUT', title: t('pc.about'), updated: '', paras: fallback.length ? fallback : [this.name], entries: [] }],
     }];
-    const want = (document.documentElement.lang || '').toLowerCase().split('-')[0];
-    this.li = Math.max(0, this.menus.findIndex((m) => m.lang.toLowerCase().split('-')[0] === want));
+    // 默认用和界面语言一样的那份菜单；没有就用英文那份；再没有用第一份
+    this.li = this.menuFor(uiLang);
+    if (this.li < 0) this.li = Math.max(0, this.menuFor('en'));
+    this.bt.family = this.familyFor(this.menu?.lang);
     this.active = false;
     this.hoverRow = -1;
     this.hoverLang = false;
@@ -113,7 +114,17 @@ export class PCScreen {
   showSaver(t0 = 0) { this.saverOn = true; this.saverMix = 1; this.saverStart = this.clock - t0; this.saverBack = Infinity; this.acc = 1; }
 
   get menu() { return this.menus[this.li]; }
-  get ui() { return UI[(this.menu?.lang || document.documentElement.lang || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en']; }
+  get ui() { return uiFor(this.menu?.lang || uiLang); }
+  updatedTag(it) { return it.updated ? t('pc.updated', { date: it.updated }, fit(this.menu?.lang) || uiLang) : ''; }
+  menuFor(L) { const want = String(L || '').toLowerCase().split('-')[0]; return this.menus.findIndex((m) => m.lang.toLowerCase().split('-')[0] === want); }
+  familyFor(L) { return /^ja/i.test(L || uiLang) ? JA_SANS + SANS : SANS; }
+  // 界面语言换了（js/i18n.js）：有那种语言的菜单就换过去（停在同一页），没有就只换提示的字
+  setLang() {
+    uiCache.clear();
+    const i = this.menuFor(uiLang);
+    if (i >= 0 && i !== this.li) this.switchMenu(i);
+    else this.bt.cache.clear();
+  }
   get top() { return this.stack[this.stack.length - 1]; }
 
   reset() { this.stack = [{ type: 'menu', sel: 0, scroll: 0, reveal: 0, typed: 0, pkey: '' }]; }
@@ -150,7 +161,7 @@ export class PCScreen {
     const it = this.menu.items[s.type === 'menu' ? s.sel : s.item];
     if (s.type === 'menu') {
       const src = it.paras.length ? it.paras : it.entries.map((e) => (e.when ? `${e.when}  ${e.title}` : `· ${e.title}`));
-      return { tab: it.cmd, tag: it.updated ? `${this.ui.updated} ${it.updated}` : '', lines: this.fit(src) };
+      return { tab: it.cmd, tag: this.updatedTag(it), lines: this.fit(src) };
     }
     const e = it.entries[s.sel];
     return { tab: e.title, tag: e.when, lines: this.fit(e.paras.length ? e.paras : [e.title]) };
@@ -189,7 +200,7 @@ export class PCScreen {
     this.stack.length = 1;
     this.stack[0].sel = i;
     if (it.entries.length) this.stack.push({ type: 'list', item: i, sel: 0, scroll: 0, reveal: 0, typed: 0, pkey: '' });
-    else this.stack.push({ type: 'doc', item: i, entry: -1, tab: it.cmd, tag: it.updated ? `${this.ui.updated} ${it.updated}` : '', pages: this.pages(it.paras), page: 0, typed: 0, act: null });
+    else this.stack.push({ type: 'doc', item: i, entry: -1, tab: it.cmd, tag: this.updatedTag(it), pages: this.pages(it.paras), page: 0, typed: 0, act: null });
   }
   openEntry(j) { // 打开列表里的第 j 条（在一条里点旁边那条也走这儿）
     while (this.top.type === 'doc' && this.stack.length > 1) this.stack.pop();
@@ -218,9 +229,14 @@ export class PCScreen {
   }
   toggleLang() {
     if (this.menus.length < 2) return;
+    this.switchMenu((this.li + 1) % this.menus.length);
+  }
+  switchMenu(li) {
     const items = this.menu.items, path = this.stack.slice(1).map((s) => ({ type: s.type, cmd: items[s.item].cmd, entry: s.entry ?? -1, sel: s.sel }));
     const sel0 = this.stack[0].sel;
-    this.li = (this.li + 1) % this.menus.length;
+    this.li = li;
+    this.bt.family = this.familyFor(this.menu?.lang);
+    this.bt.cache.clear();
     this.reset();
     this.stack[0].sel = Math.min(sel0, this.menu.items.length - 1);
     for (const p of path) { // 换了语言还停在同一页

@@ -64,7 +64,7 @@ export function dotPattern(ctx, color, step = 2) {
   return ctx.createPattern(c, 'repeat');
 }
 
-const SANS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif';
+export const SANS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif';
 const WIDE = /[⺀-鿿豈-﫿＀-￯　-〿]/;
 const TOKENS = /[⺀-鿿豈-﫿＀-￯　-〿]|[^\s⺀-鿿豈-﫿＀-￯　-〿]+|\s+/g;
 const NO_START = /^[，。、；：？！）》」』”’,.;:?!)\]]/; // 不能放在行首的标点：跟着上一个字走

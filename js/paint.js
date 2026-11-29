@@ -1,11 +1,15 @@
 // 用代码画的贴图：书桌上记事本的纸面（写联系方式）。
 import { makeCanvas } from './tapes/util.js';
+import { t, lang } from './i18n.js';
 
-const HAND = '"Bradley Hand","Segoe Print","Kaiti SC","STKaiti","KaiTi","Kaiti TC",cursive';
+// 手写字：英文 Bradley Hand，中文楷体，日文界面用 Klee（macOS 自带的铅笔字）
+const HAND_ZH = '"Bradley Hand","Segoe Print","Kaiti SC","STKaiti","KaiTi","Kaiti TC",cursive';
+const HAND_JA = '"Bradley Hand","Segoe Print","Klee","Klee One","YuKyokasho","Kaiti SC",cursive';
 const PAPER = '#ddd5c2'; // 和 bake_room.py 里 notepad 材质的颜色一致，贴花边缘看不出接缝
 
 // 横线本：标题 + 每条联系方式一行，最下面署名。纸面比例 15 × 21 厘米。
 export function paintNote({ name, links }, W = 512, H = 717) {
+  const HAND = /^ja/i.test(lang) ? HAND_JA : HAND_ZH;
   const c = makeCanvas(W, H);
   const x = c.getContext('2d');
   x.fillStyle = PAPER;
@@ -31,7 +35,7 @@ export function paintNote({ name, links }, W = 512, H = 717) {
   x.fillStyle = '#1f3b6e'; // 和桌上那支笔一个颜色
   x.textBaseline = 'alphabetic';
   x.font = `bold 44px ${HAND}`;
-  x.fillText('Contact me', 80, top + gap - 12);
+  x.fillText(t('note.title'), 80, top + gap - 12);
   const fit = (s, maxW, size) => {
     do { x.font = `${size}px ${HAND}`; } while (x.measureText(s).width > maxW && --size > 16);
   };

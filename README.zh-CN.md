@@ -1,6 +1,6 @@
 <h1 align="center">SceneCV · 走进你的简历</h1>
 
-<p align="center"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.fr.md">Français</a> · <a href="README.ja.md">日本語</a><br><sub>译自英文版 README（2026-11-28）。两者有出入时，以英文版为准。</sub></p>
+<p align="center"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.fr.md">Français</a> · <a href="README.ja.md">日本語</a><br><sub>译自英文版 README（2026-11-29）。两者有出入时，以英文版为准。</sub></p>
 
 <p align="center">
   <a href="https://trendoday.com/github/repo/annoyingc/scene-cv"><img alt="Trendoday Rising — #22, Top 25 Rising Repo of the Day" src="https://trendoday.com/badge/github/repo/annoyingc/scene-cv.svg?v=platform-colors-2" width="343" height="54"></a>
@@ -128,9 +128,9 @@ https://github.com/user-attachments/assets/3266b5bc-f9f4-431d-9087-a6c6a343a723
 
 ### 界面语言和字体
 
-界面是英文的：导航栏、物件上的提示、面板、唱片卡片、录像带封套、照片墙、论文查看器的按钮、加载画面、页脚和致谢都是。书架上的示例书也是英文的。电脑菜单和简历可以放多种语言，访客在屏幕上或那叠纸上切换。
+界面有 English、简体中文、Français 和日本語四种。在房间底部那行的最后一项选择（文字版在标题下面一行列出四种）；页面不刷新，当场换过去，并且记住选择。第一次访问按浏览器的语言选，网址加 `?lang=zh-CN`（或 `en`、`fr`、`ja`）可以直接指定。界面上的字都翻译了：导航栏、物件上的提示、成就、面板、唱片卡片、论文查看器、答录机和电话的字幕、加载画面和电脑上的操作提示；日期也按语言写。模板的示例内容同样有四种语言：电脑菜单、桌上的三份文件、联系方式和答录机里的留言。书架上的示例书仍是英文，致谢里的条目和房间里实物上的字（日历方块、唱片标签、报纸报头）也不翻译。本 README 里引用的界面文字是英文界面上的说法。
 
-字体放在 `assets/fonts/`（拉丁字符子集，SIL OFL，许可证文本在同一个文件夹里）：导航和标题用 Cinzel，提示、面板和按钮用 EB Garamond，录像带封套上的大标题和报纸头条用 Playfair Display，报头用 UnifrakturMaguntia，论文上的手写批注用 Caveat。论文正文用系统自带的 Times、Georgia 和 Helvetica。中文回退到宋体或系统字体。网站自己提供字体文件，不向 Google 发任何请求。
+字体放在 `assets/fonts/`（拉丁字符子集，SIL OFL，许可证文本在同一个文件夹里）：导航和标题用 Cinzel，提示、面板和按钮用 EB Garamond，录像带封套上的大标题和报纸头条用 Playfair Display，报头用 UnifrakturMaguntia，论文上的手写批注用 Caveat。论文正文用系统自带的 Times、Georgia 和 Helvetica。中文用系统的宋体，日文用冬青明朝或游明朝，两者分开设置，让日文显示日文的字形；中日文都不用硬拧出来的假斜体，字号和字距也单独调过。中文和日文版本的论文按各自语言的排版习惯：正文宋体或明朝，标题和图注用无衬线字体。网站自己提供字体文件，不向 Google 发任何请求。
 
 ## 在本地运行
 
@@ -146,7 +146,7 @@ node scripts/serve.mjs
 
 **范围：** 仓库包含桌前这个房间、它的前端交互、搭建房间的 Blender 脚本和一个本地静态文件服务器。没有账号、没有数据库、没有保存简历的 API，也没有在线编辑器。Three.js 和 Draco 解码器从 CDN 加载，所以第一次运行需要联网。
 
-检查：`npm test` 覆盖本地服务器的访问规则和致谢列表；`npm run audit:public` 扫描已跟踪的文件，查找本地路径、常见的凭据格式、联系方式和不该公开的文件。你还可以维护一份不进 Git 的 `.private-terms` 词表，列出不能出现在公开文件里的词（见 `scripts/audit_public.py`）。自动扫描代替不了你亲自把新内容和第三方素材读一遍。
+检查：`npm test` 覆盖本地服务器的访问规则、致谢列表和语言字表；`npm run audit:public` 扫描已跟踪的文件，查找本地路径、常见的凭据格式、联系方式和不该公开的文件。你还可以维护一份不进 Git 的 `.private-terms` 词表，列出不能出现在公开文件里的词（见 `scripts/audit_public.py`）。自动扫描代替不了你亲自把新内容和第三方素材读一遍。
 
 ## 能做什么
 
@@ -154,6 +154,7 @@ node scripts/serve.mjs
 |---|---|
 | 开场视角 | 镜头对着窗下桌上的电脑，绕着它转。往左拖，转过墙角画架上的画，停在左墙书柜前，整个书柜都在画面里（转的时候环绕中心滑向书柜，转回来时再滑回去；离开书架视角也会回到这里）；往右拖，看到餐边柜上的唱机和软木板（中心向右、向前移，镜头后退并稍稍低头，好让唱机装进画面，回来时原路返回）。滚轮或双指捏合缩放。页面一打开，电视就开始播放你的作品，一盘接一盘轮着放 |
 | 导航栏 | 左边是你的名字；右边是 About / Papers / Work / Books / Photos / Contact。点一项和点对应的物件效果一样：镜头飞过去，面板打开，地址随之改变。鼠标移到某一项上，对应的物件会高亮。当前项反色显示；再点它一次或点你的名字，就回到桌前。一开始只有 About / Work / Contact 是清楚的：Papers、Books 和 Photos 是模糊的占位，点不了（悬停时显示 "Not yet discovered"），直到访客在房间里找到它们（见“成就”）。文字版没有锁 |
+| 语言 | 底部那行的最后一项可以选 English、简体中文、Français 和日本語。页面当场切换，电脑屏幕、论文、留言和联系方式都一起换过去，下次来还是这种语言 |
 | 成就 | Steam 风格：访客第一次发现某样东西时，右下角滑出一张成就卡片（那里有面板打开时会让开）：拿起桌上的论文（Paper Trail）、走到书架前（Bookworm）、凑近看软木板（Pinned Memories）。与此同时，对应的导航项变清楚、可以点了。解锁记录存在浏览器里（localStorage），回访的访客不用再找一遍 |
 | 悬停 | 物件变亮，旁边出现提示；录像带会从架子上稍稍抬起 |
 | 电脑 | 闲置时屏幕显示屏保：窗外的风景画成像素画（星星闪烁，偶尔有窗户的灯亮灭，障碍灯闪烁），上面是标题和 Trendoday 桂冠。点电脑，镜头飞到屏幕前，屏保溶解成 PC-98 冒险游戏式的界面：一个场景窗口（同样的像素风景，每一项重新取景）、一个指令窗口（列出 `#about` 里那个 `.pc-menu` 的各项）和一个消息框。每一项是一页文字，或者一个能展开的列表（时间线、笔记、问答）；文字一次打出一页，▼ 表示后面还有。↑↓ 选择，Enter / → / 空格 打开或翻页，Esc / ← 返回，数字键直接打开某一项，L 切换语言（每种语言一个菜单）。带 `data-tape` 的时间线条目会多出一个 "Play on the TV"，播放对应的录像带。访客离开电脑一分钟后，屏保回来 |
@@ -178,6 +179,7 @@ node scripts/serve.mjs
 
 - 导航：每个带 `data-nav` 属性的 `<section>` 会在顶部栏得到一项，标签就是 `data-nav` 的值。如果你加的栏目在房间里还没有对应的物件，它的导航项会打开文字版里的那一节。
 - 名字和介绍：`<h1>`、`.tagline` 和 `#about`。电脑菜单是 `#about` 里的 `.pc-menu`（每种语言一个）。
+- 语言：界面上的字放在 `js/i18n/<code>.js`，一种语言一份字表；`en.js` 是基准，`npm test` 检查其他几份的键和变量是否一致。要加一种语言：复制 `en.js` 翻译好，在 `js/i18n.js` 的 `LANGS` 里加一行，再加进 `index.html` 顶部小脚本里的默认列表和 `js/boot.js` 的 `BOOT` 表（加载画面比其他东西都先出来）。`<html data-langs="en zh-CN">` 可以限定可选的语言。内容也可以写多种语言：同一块内容每种语言写一份，用同一个 `data-l10n`、各自的 `lang`，就像论文、`#messages`、`#online` 和几份 `.pc-menu` 那样，页面会显示和界面语言一致的那份，没有就显示不带 `lang` 的那份。只写一种语言的话，把其他版本删掉即可。导航栏里各节的名字，只要还是模板原来的英文名，就跟着界面语言走；你改了名字就用你的，也可以用 `data-nav-fr`、`data-nav-ja` 等给每种语言单独写。
 - 论文：`#papers` 里有三份文档（`article.pp-doc`），按拿在手里时从前到后的顺序：一份报纸（头版和一个内页）、一篇双栏会议论文和一篇双栏期刊论文。`data-bind` 设置每份怎么装订（`fold`、`staple`、`clip`），`data-tabs` 加索引贴，`data-pdf` 加下载按钮；每页都是固定的 794 × 1123 版面（头版用 `.pp-news`，内页用 `.pp-news.pp-news-in`，另有 `.pp-conf`、`.pp-jour`）。红笔批注和高亮是可选的标记，可以删掉。报纸页只留给真正见过报的报道。你自己的论文也可以放在 `assets/papers/papers.html`（同样的标记；这个文件夹被 Git 忽略）。桌上显示的是每份文档第一页的烘焙贴图：改动之后运行 `node scripts/render-papers.mjs`，再重新烘焙房间。
 - 作品：`#work` 里每个 `<li>` 是一盘录像带；桌上的架子放 4 盘。`data-tape` 决定电视显示什么：`bars` / `synth` / `bounce` / `rain` 是用代码画的画面，`show` 是分章节的节目，它的 `data-show` 指向节目文件（`assets/tapes/<name>/show.json`；章节类型的说明在 `js/tapes/show.js` 开头，示例在 `assets/tapes/sample/`：一个占位节目，以及 Unfog——一个虚构的项目，做成了带旁白的成片节目）。节目里用到的动画写在 `js/tapes/anims.js`。`data-color` 设置封套和电视光的颜色。
 - 书单：`#shelf` 里每个 `<li>` 是一本书：`<a>` 是书名和链接，`.by` 是作者，`<blockquote class="key">` 是单独印在左页的那句话，其他 `<blockquote>` 是右页的划线。`data-size`（宽 × 高 × 厚，单位 mm）、`data-kind`（hardcover / paperback）、`data-color` / `data-ink`、`data-style`（生成封面的样式）和 `data-read` / `data-progress`（什么时候读完 / 读到多少）在注释里都有说明。改变书的数量或尺寸需要重新烘焙房间，因为书是按这些尺寸建模的。书按列表顺序填进书架：先是齐眼高的那层，然后是下面一层，再是最上层，剩下的空位用旧书填满。真实封面放在 `assets/books/covers/`，配一个 `covers.json`（书名 → 图片文件）；这个文件夹被 Git 忽略，`js/main.js` 在加载时按书名加上封面，找不到就用生成的封面。
@@ -204,6 +206,8 @@ node scripts/serve.mjs
 | `js/nav.js` | 导航栏：根据 `section[data-nav]` 元素生成；3D 版里调用场景的 `go()`（和点击物件同一个入口），文字版里用页内锚点；还没找到的项被锁住（模糊、点不了） |
 | `js/achievements.js` | 成就：成就列表、角落里 Steam 风格的卡片、解锁导航项、在 localStorage 里记住解锁 |
 | `js/content.js` | 从 HTML 里读出内容（介绍、菜单、作品、书、照片、联系方式） |
+| `js/i18n.js` / `js/i18n/` | 界面语言：选定语言，每种语言一份界面字表，显示多语言内容里和界面一致的那份（`data-l10n`），当场切换 |
+| `js/lang-picker.js` | 语言切换：房间底部那行的最后一项，以及文字版标题下面那一行 |
 | `js/baked.js` | 加载烘焙好的场景（带进度）、光照贴图着色器、热区高亮、便签本贴花，并把录像带拆成能各自移动的物体 |
 | `js/room.js` | 交互：镜头（绕电脑环绕、飞向物件）、拾取、路由、面板、录像带动画、电视字幕、灯光 |
 | `js/grade.js` | 渲染和整体观感：场景通道（多重采样）带白平衡和景深，水平光条，然后是调色、暗角、锐化 / 柔化、噪点 / 颗粒和 VHS 效果，有好几套预设 |

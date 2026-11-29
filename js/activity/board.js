@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { calendar, sources } from './calendar.js';
+import { t, lang, cssFont } from '../i18n.js';
 
 export async function makeBoard(scene, renderer, shelf, useLocal) {
   if (!shelf) return null;
@@ -114,39 +115,37 @@ export async function makeBoard(scene, renderer, shelf, useLocal) {
       ctx.fillStyle = gild;
       ctx.fillRect(x, y, w, 0.95);
     }
-    text('Activity Almanac', -289, 265, 54, '"EB Garamond",Georgia', 'left');
-    text(String(end.getUTCFullYear()), 282, 265, 27, 'Cinzel,Georgia', 'right');
+    // 字体按界面语言（css/style.css 的 --serif / --display：中日文落到宋体 / 明朝上）
+    const serif = cssFont('--serif'), display = cssFont('--display');
+    text(t('almanac.name'), -289, 265, 54, serif, 'left');
+    text(String(end.getUTCFullYear()), 282, 265, 27, display, 'right');
     line(-290, 232, 580);
-    sources.forEach((name, i) => text(name, cardXs[i], labelY, 20, 'Cinzel,Georgia'));
+    sources.forEach((name, i) => text(name, cardXs[i], labelY, 20, display));
     line(-290, 77, 580);
     for (let col = 0; col < cols; col++) {
       const date = days[col * 7].date;
       if (col === 0 || date.getUTCMonth() !== days[(col - 1) * 7].date.getUTCMonth()) {
         text(
-          date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }),
+          date.toLocaleDateString(lang, { month: 'short', timeZone: 'UTC' }),
           gridX + col * pitch - 19,
           44,
           16,
-          'Cinzel,Georgia',
+          display,
           'left',
         );
       }
     }
-    for (const [r, day] of [
-      [0, 'Sun'],
-      [2, 'Tue'],
-      [4, 'Thu'],
-      [6, 'Sat'],
-    ])
-      text(day, gridX - 34, gridY - r * rowPitch, 16, '"EB Garamond",Georgia', 'right');
+    // 星期：2023-01-01 是星期天，往后数 r 天
+    for (const r of [0, 2, 4, 6])
+      text(new Date(Date.UTC(2023, 0, 1 + r)).toLocaleDateString(lang, { weekday: 'short', timeZone: 'UTC' }), gridX - 34, gridY - r * rowPitch, 16, serif, 'right');
     line(-290, -173, 580);
-    text(sources[active], -282, -217, 33, '"EB Garamond",Georgia', 'left');
-    text(reading(selected, active), 279, -217, 23, '"EB Garamond",Georgia', 'right');
+    text(sources[active], -282, -217, 33, serif, 'left');
+    text(reading(selected, active), 279, -217, 23, serif, 'right');
     if (days.some((d) => d.values[active] === null))
-      text('Gray · no record', -282, -278, 14, '"EB Garamond",Georgia', 'left');
-    text('Less', -124, -278, 16, '"EB Garamond",Georgia', 'right');
-    text('More', 66, -278, 16, '"EB Garamond",Georgia', 'left');
-    text(caption, 281, -278, 16, '"EB Garamond",Georgia', 'right');
+      text(t('almanac.noRecordKey'), -282, -278, 14, serif, 'left');
+    text(t('almanac.less'), -124, -278, 16, serif, 'right');
+    text(t('almanac.more'), 66, -278, 16, serif, 'left');
+    text(caption(), 281, -278, 16, serif, 'right');
     print.needsUpdate = true;
     bases.forEach((base, i) => (base.visible = i === active));
   }
@@ -357,5 +356,5 @@ export async function makeBoard(scene, renderer, shelf, useLocal) {
     dir: [0.997, 0.012, 0.076],
     size: [405 * board.scale.x, 405 * board.scale.y],
   };
-  return { tick, hit, pickPlane, choose, chooseDay, keyPress, view };
+  return { tick, hit, pickPlane, choose, chooseDay, keyPress, view, relabel: printPage }; // relabel：换界面语言后重印一遍
 }

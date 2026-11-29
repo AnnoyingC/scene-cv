@@ -1,12 +1,10 @@
+import { t, lang } from '../i18n.js';
+
 export const sources = ['GitHub', 'Codex', 'Claude'];
 const dayMs = 86400000;
-const shortDate = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  month: 'short',
-  day: 'numeric',
-  weekday: 'short',
-});
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+// 日期、数字按界面语言写（换语言以后下一次画就是新的）
+const shortDate = { format: (d) => new Intl.DateTimeFormat(lang, { timeZone: 'UTC', month: 'short', day: 'numeric', weekday: 'short' }).format(d) };
+const compact = { format: (n) => new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 }).format(n) };
 
 export async function calendar(useLocal) {
   let snapshot = null;
@@ -58,12 +56,9 @@ export async function calendar(useLocal) {
   function reading(i, k, full = false) {
     const { date, values } = days[i],
       n = values[k];
-    const unit = k === 0 ? (n === 1 ? ' contribution' : ' contributions') : ' tokens';
-    return (
-      shortDate.format(date) +
-      ' · ' +
-      (n === null ? 'No record' : (full ? n.toLocaleString('en-US') : compact.format(n)) + unit)
-    );
+    if (n === null) return shortDate.format(date) + ' · ' + t('almanac.noRecord');
+    const num = full ? n.toLocaleString(lang) : compact.format(n);
+    return shortDate.format(date) + ' · ' + t(k === 0 ? 'almanac.contrib' : 'almanac.tokens', { n, num });
   }
   return {
     days,
@@ -71,6 +66,6 @@ export async function calendar(useLocal) {
     level,
     reading,
     end,
-    caption: snapshot ? 'Through ' + shortDate.format(end) : 'Sample data',
+    caption: () => (snapshot ? t('almanac.through', { date: shortDate.format(end) }) : t('almanac.sample')),
   };
 }

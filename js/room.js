@@ -39,6 +39,9 @@ import { createWindowView } from './window-view.js';
 import { createPapersViewer } from './papers.js';
 import { sfx } from './sfx.js';
 import { roomFiles, bootStage, bootDone } from './boot.js';
+import { t, onLang } from './i18n.js';
+import { readContent } from './content.js';
+import { createLangPicker } from './lang-picker.js';
 
 const BASE = new URL('../assets/baked/', import.meta.url).href;
 const $ = (id) => document.getElementById(id);
@@ -49,16 +52,22 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const deg = THREE.MathUtils.degToRad;
 const ROUTES = ['about', 'papers', 'work', 'shelf', 'photos', 'online', 'phone', 'window', 'activity', 'mug'];
-// 界面文字用英文（书架上的书是中文内容，书名、作者照旧）
-const HINTS = { activity: 'Activity Almanac · Explore', mug: 'Mug · Watch the steam', about: 'Computer · About me', papers: 'Newspaper & papers · Papers', work: 'TV · Work', shelf: 'Bookshelf · Reading list', photos: 'Cork board · Photos', online: 'Notepad · Contact', window: 'Window · Look outside' };
+// 物件上的提示：字在字表里（js/i18n/*.js 的 hint.*），跟着界面语言走；书名、作者这些内容照旧
+const HINTS = new Set(['activity', 'mug', 'about', 'papers', 'work', 'shelf', 'photos', 'online', 'window']);
 
 export async function start(content, { nav = null, music = null, achievements = null, personal = false } = {}) {
-  const { tapes, books = [], links } = content;
+  const { tapes, books = [] } = content;
+  let { links } = content; // 联系方式：换界面语言时换成那种语言的版本
   const N = tapes.length;
   $('room').hidden = false;
   const canvas = $('gl'), hintEl = $('hint'), backBtn = $('back'), panel = $('panel'), help = $('help');
   const baseTitle = content.name || document.title;
-  const TITLES = { activity: `Activity Almanac · ${baseTitle}`, mug: `Mug · ${baseTitle}`, home: baseTitle, about: `About · ${baseTitle}`, papers: `Papers · ${baseTitle}`, work: `Work · ${baseTitle}`, shelf: `Books · ${baseTitle}`, photos: `Photos · ${baseTitle}`, online: `Contact · ${baseTitle}`, phone: `Telephone · ${baseTitle}`, credits: `Credits · ${baseTitle}`, window: `Window · ${baseTitle}` };
+  // 网页标题："Papers · 名字"。导航栏上有的几节用导航栏上的名字（网站主人可能改过），其余的查字表
+  const pageTitle = (name) => {
+    if (name === 'home') return baseTitle;
+    const label = ['activity', 'mug', 'phone', 'window'].includes(name) ? t('title.' + name) : nav?.label(name) || t('section.' + name);
+    return `${label} · ${baseTitle}`;
+  };
 
   // ---------- 渲染器 ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -348,7 +357,7 @@ export async function start(content, { nav = null, music = null, achievements = 
   const PAPERS_HOT = M.hotspots?.papers ? 'papers' : 'resume';
   const paperBoxes = M.hotspots?.[PAPERS_HOT] || [];
   const papers = paperBoxes.length ? createPapersViewer({
-    docs: () => document.querySelectorAll('#papers .pp-doc'),
+    docs: () => document.querySelectorAll('#papers .pp-doc:not([hidden])'), // 几种语言版本只拿现在显示的那份
     top: () => nav?.height() ?? 0,
     onClose: () => go('home'),
     onTurn: (slug) => { // 换到另一份：地址跟着变（#papers = 报纸，#papers/conference …），不加历史记录
@@ -360,7 +369,6 @@ export async function start(content, { nav = null, music = null, achievements = 
   if (papers) $('room').insertBefore(papers.el, backBtn);
 
   // ---------- 电视下面的字幕：节目带（js/tapes/show.js）一章一章地放，每章一句；下面一排小横条是章节，点了跳过去 ----------
-  const zhUI = () => (document.documentElement.lang || '').toLowerCase().startsWith('zh');
   const tvSub = document.createElement('div');
   tvSub.className = 'tvsub';
   tvSub.hidden = true;
@@ -386,12 +394,12 @@ export async function start(content, { nav = null, music = null, achievements = 
         const b = document.createElement('button');
         b.type = 'button';
         b.dataset.i = i;
-        b.setAttribute('aria-label', zhUI() ? `第 ${i + 1} 章` : `Chapter ${i + 1}`);
+        b.setAttribute('aria-label', t('tv.chapter', { n: i + 1 }));
         return b;
       }));
     }
     [...subDots.children].forEach((b, i) => b.setAttribute('aria-current', String(i === cap.i)));
-    subHint.textContent = zhUI() ? '↑↓ 换章 · ← → 换带' : '↑↓ chapters · ← → tapes';
+    subHint.textContent = t('tv.keys');
   }
   const papersReq = { open: false }; // 要拿起来了（等镜头回到开场的位置）
   // 桌上那摞纸（烘焙里名字以 paper 开头的材质，烘焙时不挡光，所以藏起来桌面上没有影子）：拿起来时离开桌面，放回去时再出现
@@ -664,14 +672,14 @@ export async function start(content, { nav = null, music = null, achievements = 
     if (name === 'work' && loaded == null) insertTape(0, { animate: !instant });
     setHover(null);
     backBtn.hidden = name === 'home';
-    backBtn.textContent = name === 'window' ? '← Back to desk' : '← Back';
+    backBtn.textContent = t(name === 'window' ? 'room.backToDesk' : 'room.back');
     // The nearest glass surface is about a centimetre from the window seat.
     camera.near = name === 'window' ? .004 : .02;
     camera.updateProjectionMatrix();
     help.hidden = !canLook();
     $('desk-help').hidden = name !== 'home';
     $('window-help').hidden = name !== 'window';
-    document.title = TITLES[name];
+    document.title = pageTitle(name);
     nav?.setActive(name === 'home' ? null : name);
     renderPanel();
     achievements?.visit(name); // 第一次拿起桌上的纸、走到书架、凑近软木板：成就 + 导航栏打开那一项
@@ -689,9 +697,9 @@ export async function start(content, { nav = null, music = null, achievements = 
       html = '';
     // 书架（读书）和照片墙也不弹面板：点右页往后翻、点左页往回翻、点别处放下
     } else if (view === 'credits') {
-      html = `<div class="kicker">Credits</div><h2>Models in this room</h2>${creditsHtml()}`;
+      html = `<div class="kicker">${esc(t('section.credits'))}</div><h2>${esc(t('room.creditsTitle'))}</h2>${creditsHtml()}`;
     } else if (view === 'online') {
-      html = `<div class="kicker">Contact</div>
+      html = `<div class="kicker">${esc(nav?.label('online') || t('section.online'))}</div>
         <ul class="list">${links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} <span>${esc(l.handle)}</span></a></li>`).join('')}</ul>`;
     }
     panel.innerHTML = html;
@@ -723,7 +731,7 @@ export async function start(content, { nav = null, music = null, achievements = 
   // ---------- 素材致谢：内容是 index.html 里的 #credits（node scripts/credits_html.mjs 生成），纯文字版看到的也是这一份 ----------
   function creditsHtml() {
     const sec = $('credits');
-    if (!sec) return '<p>No credits list found.</p>';
+    if (!sec) return `<p>${esc(t('room.noCredits'))}</p>`;
     const box = document.createElement('div');
     for (const el of sec.querySelectorAll('.intro, .credit-list')) box.append(el.cloneNode(true));
     for (const a of box.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener'; }
@@ -731,16 +739,19 @@ export async function start(content, { nav = null, music = null, achievements = 
   }
   const creditLink = document.createElement('a');
   creditLink.href = '#credits';
-  creditLink.textContent = 'Credits';
+  creditLink.textContent = t('help.credits');
   creditLink.addEventListener('click', (e) => { e.preventDefault(); go('credits'); });
   $('desk-help').append(' · ', creditLink);
   // 声音开关：记在 localStorage（js/sfx.js）
   const soundLink = document.createElement('a');
   soundLink.href = '#';
-  const soundText = (on) => { soundLink.textContent = on ? 'Sound on' : 'Sound off'; soundLink.setAttribute('aria-pressed', String(on)); };
+  const soundText = (on) => { soundLink.textContent = t(on ? 'help.soundOn' : 'help.soundOff'); soundLink.setAttribute('aria-pressed', String(on)); };
   soundText(sfx.on);
   soundLink.addEventListener('click', (e) => { e.preventDefault(); soundText(sfx.toggle()); });
   $('desk-help').append(' · ', soundLink);
+  // 界面语言：这一行最后一项（js/lang-picker.js），点开往上弹出几种语言
+  const langPick = createLangPicker({ kind: 'menu' });
+  if (langPick) $('desk-help').append(' · ', langPick);
 
   // ---------- 拾取：射线打到的第一个面 → 是录像带，还是在哪个热点盒子里 ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -801,25 +812,25 @@ export async function start(content, { nav = null, music = null, achievements = 
   function hintText(h) {
     if (h.kind === 'source' || h.kind === 'day') return h.label;
     if (h.kind === 'contact') return `${h.label} · ${h.handle || h.url}`;
-    if (h.kind === 'music') return music?.cardOpen === false ? 'Record player · Pick a record' : music?.cardOpen ? 'Record player · Close' : music?.playing ? 'Record player · Pause' : 'Record player · Play';
+    if (h.kind === 'music') return t(music?.cardOpen === false ? 'hint.musicPick' : music?.cardOpen ? 'hint.musicClose' : music?.playing ? 'hint.musicPause' : 'hint.musicPlay');
     if (h.kind === 'tape') return `▶ ${tapes[h.i].title}`;
     if (h.kind === 'book') { const e = shelfBooks.entry(h.i); return `${bookName(e.b.title)} · ${e.b.author}`; }
     if (h.kind === 'page') {
-      if (h.url) return 'Open ↗';
+      if (h.url) return t('hint.open');
       const pi = shelfBooks.pageInfo();
       if (!pi) return '';
-      return h.side === 'right' ? (pi.page < pi.pages ? 'Next page →' : '') : (pi.page > 1 ? '← Previous page' : '');
+      return h.side === 'right' ? (pi.page < pi.pages ? t('hint.nextPage') : '') : (pi.page > 1 ? t('hint.prevPage') : '');
     }
-    if (h.kind === 'calendar') return deskCal ? `Calendar · ${deskCal.label()}` : '';
+    if (h.kind === 'calendar') return deskCal ? t('hint.calendar', { date: deskCal.label() }) : '';
     if (h.kind === 'messages') return answering?.hint() || '';
     if (h.kind === 'phone') return phone?.hint() || '';
     if (h.kind === 'art') return M.art?.title || ''; // 墙角画架上的画：只有提示（画名在 manifest.art），点了不跳转
     if (/^poster/.test(h.kind)) return posterTitles[h.kind] || ''; // 墙上的海报、插图：只有提示
-    if (h.kind === 'lamp') return light.lampT ? 'Desk lamp · Turn off' : 'Desk lamp · Turn on';
-    if (h.kind === 'room') return light.roomT ? 'Room light · Turn off' : 'Room light · Turn on';
+    if (h.kind === 'lamp') return t(light.lampT ? 'hint.lampOff' : 'hint.lampOn');
+    if (h.kind === 'room') return t(light.roomT ? 'hint.roomOff' : 'hint.roomOn');
     if (h.kind === 'about' && view === 'about') return pc.hintAt(h.uv);
-    if (h.tvScreen) return zhUI() ? '下一章 →' : 'Next chapter →';
-    return HINTS[h.kind] || '';
+    if (h.tvScreen) return t('hint.nextChapter');
+    return HINTS.has(h.kind) ? t('hint.' + h.kind) : '';
   }
   let hover = null;
   function setHover(h, x, y) {
@@ -1077,7 +1088,7 @@ export async function start(content, { nav = null, music = null, achievements = 
     }
   }
   // 第一帧要编译所有着色器（主线程会卡一下）：先让进度上的这行字画出来
-  bootStage('compiling shaders');
+  bootStage('shaders');
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
   renderer.setAnimationLoop(frame);
 
@@ -1096,10 +1107,12 @@ export async function start(content, { nav = null, music = null, achievements = 
       for (const b of buttons) b.onclick = () => show(b.dataset.window);
       show('original');
       group.hidden = false;
+      delete status.dataset.i18n; // 加载完了：这一行空着（换语言时也别再填回"正在加载"）
       status.textContent = '';
     };
     enableComparison().catch((err) => {
-      status.textContent = '窗景对比加载失败，请刷新重试。 / Reload to retry.';
+      status.dataset.i18n = 'wc.failed';
+      status.textContent = t('wc.failed');
       console.warn('Window lighting comparison', err);
     });
   }
@@ -1107,6 +1120,29 @@ export async function start(content, { nav = null, music = null, achievements = 
   // 唱片：房间出来就放（js/music.js 的 autoplay；浏览器要等访客第一次操作才让出声）。底部 Sound 关着就不放，关掉 Sound 唱片也停
   music?.autoplay?.({ allowed: () => sfx.on });
   sfx.onChange((on) => music?.mute?.(!on));
+
+  // 换界面语言（js/i18n.js，不刷新页面）：网页标题、返回按钮、面板、底部那行、悬停提示、电视字幕条换字；
+  // 电脑屏幕、墙上的年历、书页这些画在贴图上的，各自重画
+  onLang(() => {
+    document.title = pageTitle(view);
+    backBtn.textContent = t(view === 'window' ? 'room.backToDesk' : 'room.back');
+    renderPanel();
+    creditLink.textContent = t('help.credits');
+    soundText(sfx.on);
+    subKey = '';
+    updateSub();
+    if (hover && hintEl.classList.contains('show')) hintEl.textContent = hintText(hover);
+    pc.setLang?.();
+    // 留言、联系方式换成这种语言的版本（显示哪份 js/i18n.js 已经换好了），记事本重画
+    const fresh = readContent();
+    links = fresh.links;
+    answering?.setMessages?.(fresh.messages);
+    noteTex.image = paintNote({ name: content.name, links });
+    noteTex.needsUpdate = true;
+    renderPanel();
+    activity?.relabel?.();
+    shelfBooks?.relabel?.();
+  });
 
   // 调试入口（控制台里用）：__room.tick(dt) 手动推进一帧（后台标签页里动画会被浏览器降速）
   window.__room = {

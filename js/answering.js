@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { t } from './i18n.js';
 import { sfx } from './sfx.js';
 
 // 桌子左头电话旁边的答录机（bake_room.py 里的 ANSWERING，外壳见 blender/answering_prep.py）：
@@ -12,6 +13,12 @@ import { sfx } from './sfx.js';
 // manifest.answering.led = 小灯 { c 中心, n 法线, right 长边方向, up 短边方向, w, h }（世界坐标，米）
 const STORE = 'scenecv.messages';
 const WORD = 0.3;  // 没录音时每个词多久（秒）
+const CHAR = 0.17; // 中日文一个字多久（念得比英文一个词快）
+// 一条留言拆成一个个词：英文按空格（词前面的空格跟着词走），中日文一个字一段，句读跟着前一个字
+const CJK = '\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f';
+const TOKEN = new RegExp(`\\s*(?:[${CJK}][、。，．！？：；」』）”’…—]*|[^\\s${CJK}]+)`, 'g');
+const isWide = (w) => new RegExp(`[${CJK}]`).test(w);
+const splitWords = (text) => String(text).trim().match(TOKEN) || [];
 const HOLD = 2.4;  // 一条出完以后停多久再接下一条
 const BEEP = 0.45; // "嘀"的长度
 const v3 = (a) => new THREE.Vector3().fromArray(a);
@@ -50,7 +57,8 @@ function blinkCount(t, n) {
 export function createAnsweringMachine(room, messages = [], { parent = document.body, before = null } = {}) {
   const M = room.manifest.answering;
   if (!M?.led) return null;
-  const scene = room.scene, n = messages.length, sig = signature(messages);
+  const scene = room.scene;
+  let n = messages.length, sig = signature(messages);
   let heard = false;
   try { heard = localStorage.getItem(STORE) === sig; } catch { /* 隐私模式：每次都算没听过 */ }
 
@@ -84,7 +92,7 @@ export function createAnsweringMachine(room, messages = [], { parent = document.
     headEl.textContent = head;
     textEl.replaceChildren(...words.map((w, i) => {
       const s = document.createElement('span');
-      s.textContent = (i ? ' ' : '') + w;
+      s.textContent = i ? w : w.trimStart();
       s.style.opacity = '0';
       return s;
     }));
@@ -93,21 +101,22 @@ export function createAnsweringMachine(room, messages = [], { parent = document.
   };
   function startMessage(i, delay = 0) {
     const m = messages[i];
-    say(`Message ${i + 1} of ${n}${m.when ? ' · ' + m.when : ''}`, [], '');
+    say(`${t('am.count', { i: i + 1, n })}${m.when ? ' · ' + m.when : ''}`, [], '');
     sfx.tone(1000, { dur: BEEP, delay });
     let audio = null;
     if (m.audio && sfx.on) {
       audio = new Audio(m.audio);
       audio.preload = 'auto';
     }
-    run = { i, phase: 'beep', t: -delay, words: m.text.split(/\s+/), dur: 0, audio };
+    run = { i, phase: 'beep', t: -delay, words: splitWords(m.text), dur: 0, audio };
   }
   function talk() {
     const m = messages[run.i];
-    say(headEl.textContent, run.words, m.name ? `— ${m.name}${m.role ? ', ' + m.role : ''}` : '');
+    const sep = m.sep && m.sep !== ',' ? m.sep : ', '; // 名字和身份之间用内容里原来的标点（中文"，"、日文"、"）
+    say(headEl.textContent, run.words, m.name ? `— ${m.name}${m.role ? sep + m.role : ''}` : '');
     run.phase = 'talk';
     run.t = 0;
-    run.dur = run.words.length * WORD;
+    run.dur = run.words.reduce((sum, w) => sum + (isWide(w) ? CHAR : WORD), 0);
     if (run.audio) {
       const a = run.audio;
       a.addEventListener('loadedmetadata', () => { if (run?.audio === a && isFinite(a.duration)) run.dur = a.duration; }, { once: true });
@@ -118,7 +127,7 @@ export function createAnsweringMachine(room, messages = [], { parent = document.
   }
   function finish() {
     run?.audio?.pause();
-    say('End of messages', [], '');
+    say(t('am.end'), [], '');
     sfx.tone(1000, { dur: 0.16 });
     sfx.tone(1000, { dur: 0.16, delay: 0.26 });
     hissing?.stop();
@@ -142,10 +151,19 @@ export function createAnsweringMachine(room, messages = [], { parent = document.
   return {
     groups,
     get playing() { return !!run; },
+    // 换界面语言：换成那种语言版本的留言（js/room.js）。条数一样的话"听没听过"照旧
+    setMessages(list = []) {
+      stop();
+      const same = list.length === n;
+      messages = list;
+      n = list.length;
+      sig = signature(list);
+      if (same && heard) try { localStorage.setItem(STORE, sig); } catch { /* 不记 */ }
+    },
     hint() {
-      if (!n) return 'Answering machine · No messages';
-      if (run && run.phase !== 'end') return run.i + 1 < n ? 'Answering machine · Next message' : 'Answering machine · Stop';
-      return heard ? `Answering machine · Play ${n} message${n > 1 ? 's' : ''}` : `Answering machine · ${n} new message${n > 1 ? 's' : ''}`;
+      if (!n) return t('am.none');
+      if (run && run.phase !== 'end') return t(run.i + 1 < n ? 'am.next' : 'am.stop');
+      return t(heard ? 'am.play' : 'am.new', { n });
     },
     // 点答录机 = 按 MESSAGES 键
     press() {

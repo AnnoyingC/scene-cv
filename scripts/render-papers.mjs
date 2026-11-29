@@ -22,11 +22,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 800, height: 1130 }, deviceScaleFactor: SCALE });
   page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/?plain=1`); // 静态版：不起 3D，#papers 的纸就在页面里
-  const slugs = await page.evaluate(() => [...document.querySelectorAll('#papers .pp-doc')].map((d) => d.dataset.slug));
+  const slugs = await page.evaluate(() => [...document.querySelectorAll('#papers .pp-doc:not([lang])')].map((d) => d.dataset.slug)); // 只截原版（英文）；别的语言版本有 lang
   for (const slug of slugs) {
     await page.evaluate((s) => { // 第一页复制一份，按原尺寸（794 × 1123，不缩放）钉在左上角
       document.getElementById('paper-tex')?.remove();
-      const src = document.querySelector(`#papers .pp-doc[data-slug="${s}"] .pp-page`);
+      const src = document.querySelector(`#papers .pp-doc[data-slug="${s}"]:not([lang]) .pp-page`);
       const box = document.createElement('div');
       box.id = 'paper-tex';
       box.style.cssText = 'position: fixed; left: 0; top: 0; width: 794px; height: 1123px; z-index: 2147483647;';

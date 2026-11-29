@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sfx } from './sfx.js';
+import { fmtDate } from './i18n.js';
 
 // 书桌上的木头万年历（bake_room.py 里的 DESKCAL）：两块数字方块、七棱的星期滚筒、三根四棱的月份条按材质拆出来，
 // 转到今天的日期。方块 A 印着 0–5，方块 B 印着 0 1 2 6 7 8，9 就是倒过来的 6；哪块放左边看这一天要哪几个数字。
@@ -119,7 +120,7 @@ export function createDeskCalendar(room) {
     const r = new Date(2000 + Math.floor(Math.random() * 30), Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 28));
     queue = [() => setDate(r, { stagger: 0.05 }), () => setDate(new Date())];
   }
-  const label = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const label = () => fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }); // 按界面语言写日期
 
   return { groups: keys.map((k) => P[k].group), update, shuffle, label };
 }

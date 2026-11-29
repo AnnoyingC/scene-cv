@@ -6,13 +6,16 @@
 // 场景里没有对应物件的项（以后的 posts 之类）链接到纯文字版的那一节。
 // 上锁的项（locked，书桌房间里还没找到的东西，js/achievements.js）：位置照留，字模糊成一团、点不了，
 // 鼠标停上去也不高亮场景里的物件（不剧透）；unlock(id) 时字从模糊里浮出来，变成普通的一项。纯文字版不上锁（样式只在 .is-room 下）
+import { t, onLang, sectionLabel } from './i18n.js';
+
 const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
 
 export function createNav(doc = document, { locked = [] } = {}) {
   const html = doc.documentElement;
   const homeUrl = () => location.pathname + location.search;
+  // 名字跟着界面语言（模板自带的几节；网站主人改过的照用，见 js/i18n.js sectionLabel）
   const items = [...doc.querySelectorAll('#content section[data-nav]')]
-    .map((s) => ({ id: s.id, label: s.dataset.nav || text(s.querySelector('h2')) }))
+    .map((s) => ({ id: s.id, section: s, label: sectionLabel(s) }))
     .filter((it) => it.id && it.label);
 
   const bar = doc.createElement('header');
@@ -24,7 +27,7 @@ export function createNav(doc = document, { locked = [] } = {}) {
   brand.textContent = text(doc.querySelector('[data-name]')) || doc.title;
   const tabs = doc.createElement('nav');
   tabs.className = 'tabs';
-  tabs.setAttribute('aria-label', 'Sections');
+  tabs.setAttribute('aria-label', t('nav.sections'));
   const links = items.map(({ id, label }) => {
     const a = doc.createElement('a');
     a.href = '#' + id;
@@ -41,7 +44,7 @@ export function createNav(doc = document, { locked = [] } = {}) {
     a.classList.add('is-locked');
     a.setAttribute('aria-disabled', 'true');
     a.tabIndex = -1;
-    a.dataset.tip = 'Not yet discovered';
+    a.dataset.tip = t('nav.locked');
   }
   const isLocked = (a) => a.classList.contains('is-locked') && isRoom();
   bar.append(brand, tabs);
@@ -98,6 +101,14 @@ export function createNav(doc = document, { locked = [] } = {}) {
   });
   addEventListener('hashchange', () => { if (!scene) setActive(hashRoute()); });
   setActive(hashRoute());
+  // 换界面语言：每一项的名字、上锁项的提示
+  onLang(() => {
+    tabs.setAttribute('aria-label', t('nav.sections'));
+    links.forEach((a, i) => {
+      a.querySelector('.tab-label').textContent = sectionLabel(items[i].section);
+      if (a.classList.contains('is-locked')) a.dataset.tip = t('nav.locked');
+    });
+  });
 
   return {
     el: bar,

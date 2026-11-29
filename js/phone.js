@@ -1,4 +1,5 @@
 import { sfx } from './sfx.js';
+import { t, onLang } from './i18n.js';
 import { someDigits } from './dial.js';
 
 // 桌子左前角的转盘电话 = 给主人留言（热点 phone，bake_room.py 里摆的）。留言发到主人的邮箱：
@@ -34,15 +35,24 @@ export function createPhone({ form, owner = '', parent = document.body, before =
   sub.className = 'tvsub amsub phonesub';
   sub.hidden = true;
   sub.innerHTML = '<p class="amsub-head"></p>'
-    + '<textarea class="tvsub-text amsub-text phone-text" rows="1" maxlength="1200" spellcheck="true" aria-label="Your message"></textarea>'
-    + '<input class="phone-from" maxlength="160" autocomplete="name" aria-label="Your name, and how to reach you">'
+    + `<textarea class="tvsub-text amsub-text phone-text" rows="1" maxlength="1200" spellcheck="true" aria-label="${t('phone.message')}" data-i18n-attr="aria-label:phone.message"></textarea>`
+    + `<input class="phone-from" maxlength="160" autocomplete="name" aria-label="${t('phone.from')}" data-i18n-attr="aria-label:phone.from">`
     + '<p class="phone-hint"></p>';
   parent.insertBefore(sub, before);
   const head = sub.querySelector('.amsub-head'), text = sub.querySelector('.phone-text'), from = sub.querySelector('.phone-from');
   const hint = sub.querySelector('.phone-hint');
-  const HINT = `Enter to send${owner ? ` to ${owner}` : ''} · Shift+Enter for a new line · Esc to hang up`;
+  const HINT = () => t('phone.keys', { owner });
 
   let state = 'idle', timers = [], hissing = null; // idle | open | sending | sent
+  // 听筒上方那行现在显示的是哪句（字表的键）：换界面语言时照着重写；note 是发完以后下面那行小字
+  let headKey = '', noteKey = '';
+  const setHead = (key) => { headKey = key; head.textContent = key ? t(key) : ''; };
+  onLang(() => {
+    if (state === 'idle') return;
+    if (headKey) head.textContent = t(headKey);
+    hint.textContent = state === 'sent' ? (noteKey ? t(noteKey) : '') : HINT();
+    if (state === 'open') { text.placeholder = t('phone.say'); from.placeholder = t('phone.fromPlaceholder'); }
+  });
   const later = (ms, f) => timers.push(setTimeout(f, ms));
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
   const fit = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; };
@@ -57,19 +67,19 @@ export function createPhone({ form, owner = '', parent = document.body, before =
     try { d = JSON.parse(store.get(DRAFT) || 'null'); } catch { /* 草稿坏了就不要 */ }
     text.value = d?.text || '';
     from.value = d?.from || '';
-    text.placeholder = 'Say something…';
-    from.placeholder = '— your name, and how to reach you (optional)';
-    head.textContent = 'Calling…';
-    hint.textContent = HINT;
+    text.placeholder = t('phone.say');
+    from.placeholder = t('phone.fromPlaceholder');
+    setHead('phone.calling');
+    hint.textContent = HINT();
     sub.hidden = false;
     fit();
     text.focus({ preventScroll: true });
     sfx.play('switch', { gain: 0.42, rate: 0.7 }); // 提起听筒
     const dialing = dial?.start(someDigits()) || 0; // 先拨号：转盘转三位（js/dial.js），不想看动画的系统设置下直接打过去
-    if (dialing) head.textContent = 'Dialing…';
+    if (dialing) setHead('phone.dialing');
     later(dialing * 1000, () => { // 拨完了：对面响铃
       if (state !== 'open') return;
-      head.textContent = 'Calling…';
+      setHead('phone.calling');
       ringback(0.25);
       answering?.recording(true);
       later(1300, () => { // 答录机接起来
@@ -77,7 +87,7 @@ export function createPhone({ form, owner = '', parent = document.body, before =
         sfx.play('tape-latch', { gain: 0.9, rate: 1.25, lp: 4000 });
         sfx.tone(1000, { dur: 0.45, delay: 0.35 });
         hissing = sfx.hiss({ gain: 0.011 }); // 电话那头的答录机：比在桌上放留言再远一点
-        later(350, () => { if (state === 'open') head.textContent = 'Leave a message after the beep'; });
+        later(350, () => { if (state === 'open') setHead('phone.beep'); });
       });
     });
   }
@@ -103,9 +113,9 @@ export function createPhone({ form, owner = '', parent = document.body, before =
     if (state !== 'open' || msg.length < 2) return;
     if (demo) return demoSend();
     const last = Number(store.get(SENT) || 0);
-    if (Date.now() - last < GAP) { head.textContent = 'One message a minute, please'; return; }
+    if (Date.now() - last < GAP) { setHead('phone.wait'); return; }
     state = 'sending';
-    head.textContent = 'Sending…';
+    setHead('phone.sending');
     const body = new FormData();
     body.set('message', msg);
     body.set('from', from.value.trim());
@@ -119,15 +129,15 @@ export function createPhone({ form, owner = '', parent = document.body, before =
     } catch { ok = false; }
     if (ok) { store.set(SENT, String(Date.now())); store.set(DRAFT, null); } // 发出去了：草稿作废（发的时候挂断了也一样）
     if (state !== 'sending') return; // 发的时候挂断了
-    if (!ok) { state = 'open'; head.textContent = 'Couldn’t send · press Enter to try again'; return; }
+    if (!ok) { state = 'open'; setHead('phone.failed'); return; }
     hissing?.stop();
     hissing = null;
     sfx.play('tape-latch', { gain: 0.9, rate: 1.1, lp: 4000 }); // 磁带停
     answering?.recording(false, { blinks: 2 });
-    finished('Message sent · thank you', '', 2600);
+    finished('phone.sent', '', 2600);
   }
 
-  // 发完（真发出去、或者演示）：输入框立刻清空，提示留一会儿，再放下听筒
+  // 发完（真发出去、或者演示）：输入框立刻清空，提示留一会儿，再放下听筒。title、note 是字表的键
   function finished(title, note, ms) {
     state = 'sent';
     dial?.stop();
@@ -138,8 +148,9 @@ export function createPhone({ form, owner = '', parent = document.body, before =
     fit();
     text.blur();
     from.blur();
-    head.textContent = title;
-    hint.textContent = note;
+    setHead(title);
+    noteKey = note;
+    hint.textContent = note ? t(note) : '';
     later(ms, () => { if (state === 'sent') hangUp(); });
   }
 
@@ -150,10 +161,10 @@ export function createPhone({ form, owner = '', parent = document.body, before =
     hissing = null;
     sfx.play('tape-latch', { gain: 0.9, rate: 1.1, lp: 4000 });
     answering?.recording(false);
-    finished('Demo line · nothing was sent', 'This copy of the template isn’t connected to an inbox yet: put a form address in #messages to get these by email', 4200);
+    finished('phone.demo', 'phone.demoNote', 4200);
   }
 
-  text.addEventListener('input', () => { fit(); if (state === 'open' && /^(One message|Couldn)/.test(head.textContent)) head.textContent = 'Leave a message after the beep'; });
+  text.addEventListener('input', () => { fit(); if (state === 'open' && (headKey === 'phone.wait' || headKey === 'phone.failed')) setHead('phone.beep'); });
   for (const el of [text, from]) {
     el.addEventListener('keydown', (e) => {
       e.stopPropagation(); // 打字的时候房间别跟着响应（方向键换带、Esc 回桌前）
@@ -166,7 +177,7 @@ export function createPhone({ form, owner = '', parent = document.body, before =
     canTakeMessages: !!endpoint,
     get overlayHeight() { return sub.offsetHeight; },
     get open() { return state !== 'idle'; },
-    hint() { return !endpoint ? 'Telephone · Contact' : state === 'idle' ? 'Telephone · Leave a message' : 'Telephone · Hang up'; },
+    hint() { return t(!endpoint ? 'phone.hintContact' : state === 'idle' ? 'phone.hintLeave' : 'phone.hintHangUp'); },
     click() { if (state === 'idle') open(); else hangUp(); },
     hangUp,
   };

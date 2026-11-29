@@ -3,15 +3,22 @@
 //     在房间里第一次拿起桌上的打印纸、走到书架前、凑近软木板，就解锁对应的成就，导航栏那一项随之变清楚、可以点
 //   - 解锁过的记在这个浏览器里（localStorage），下次来不用重新找；存储读写不了（隐私模式等）也照常能玩，只是不记。
 //     控制台里 __achievements.reset() 清掉重来
+import { t } from './i18n.js';
+
 const KEY = 'scene-cv:achievements';
 const HOLD = 5200; // 卡片停留多久（毫秒）
 const GAP = 650; // 同时解锁好几个时，一张接一张滑出来的间隔
 
-// route：解锁后导航栏里打开的那一项（= index.html 里 section 的 id）
+// route：解锁后导航栏里打开的那一项（= index.html 里 section 的 id）。名字和说明在字表里（js/i18n/*.js 的 achv.<id>.title / .desc）
+const achievement = (id, route, icon) => ({
+  id, route, icon,
+  get title() { return t(`achv.${id}.title`); },
+  get desc() { return t(`achv.${id}.desc`); },
+});
 export const ACHIEVEMENTS = [
-  { id: 'resume', route: 'papers', title: 'Paper Trail', desc: 'Picked up the papers on the desk.', icon: 'paper' }, // id 沿用旧的：已经解锁的人不丢
-  { id: 'shelf', route: 'shelf', title: 'Bookworm', desc: 'Found the bookshelf.', icon: 'book' },
-  { id: 'photos', route: 'photos', title: 'Pinned Memories', desc: 'Took a closer look at the cork board.', icon: 'photo' },
+  achievement('resume', 'papers', 'paper'), // id 沿用旧的：已经解锁的人不丢
+  achievement('shelf', 'shelf', 'book'),
+  achievement('photos', 'photos', 'photo'),
 ];
 
 // 徽章上的小图（24 × 24，描边用 currentColor）
@@ -72,9 +79,9 @@ export function createAchievements({ label = () => '', doc = document } = {}) {
     const el = doc.createElement('div');
     el.className = 'achv' + (a.hidden ? ' is-hidden' : '') + (s.querySelector('.achv:not(.is-out)') ? ' is-stacked' : '');
     el.innerHTML = `<div class="achv-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICONS[a.icon] || ''}</svg></div>
-      <div class="achv-text"><div class="achv-kicker">${a.hidden ? 'Hidden achievement unlocked' : 'Achievement unlocked'}</div>
+      <div class="achv-text"><div class="achv-kicker">${t(a.hidden ? 'achv.hiddenUnlocked' : 'achv.unlocked')}</div>
       <div class="achv-title">${esc(a.title)}</div><div class="achv-desc">${esc(a.desc)}</div>
-      ${a.label ? `<div class="achv-menu">Now in the menu: ${esc(a.label)}</div>` : ''}</div>`;
+      ${a.label ? `<div class="achv-menu">${esc(t('achv.menu', { label: a.label }))}</div>` : ''}</div>`;
     s.append(el);
     place();
     follow();
@@ -107,7 +114,7 @@ export function createAchievements({ label = () => '', doc = document } = {}) {
       if (!a || got.has(id)) return false;
       got.add(id);
       save([...got]);
-      queue.push({ ...a, label: a.route ? label(a.route) || '' : '' });
+      queue.push({ id: a.id, icon: a.icon, hidden: a.hidden, title: a.title, desc: a.desc, label: a.route ? label(a.route) || '' : '' });
       pump();
       for (const fn of listeners) fn(a);
       return true;

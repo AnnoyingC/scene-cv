@@ -21,7 +21,9 @@
   "js/music.js",
   "js/music-tracks.js",
   "js/achievements.js",
+  "js/lang-picker.js",
   "js/room.js",
+  "js/i18n.js",
   "js/vinyl-audio.js",
   "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
   "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js",
@@ -45,6 +47,10 @@
   "js/window-view.js",
   "js/papers.js",
   "js/sfx.js",
+  "js/i18n/en.js",
+  "js/i18n/zh-CN.js",
+  "js/i18n/fr.js",
+  "js/i18n/ja.js",
   "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/CopyShader.js",
   "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/ShaderPass.js",
   "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/MaskPass.js",
@@ -77,6 +83,22 @@
 (() => {
   const html = document.documentElement, q = new URLSearchParams(location.search);
   html.classList.add('js');
+  // 界面语言（js/i18n.js）：?lang= > 上次选的 > 浏览器的首选语言 > 下面 <html lang> 原本写的。网站主人写的语言留在 data-lang-default；
+  // <html data-langs="en zh-CN"> 可以只开放其中几种。不是英文时先把界面上的字藏一下，等 js/i18n.js 换好字再露出来（不闪英文）
+  try {
+    const offered = (html.dataset.langs || 'en zh-CN fr ja').split(/\s+/).filter(Boolean);
+    const fit = (tag) => { const s = String(tag || '').toLowerCase(); return s ? offered.find((c) => c.toLowerCase() === s) || offered.find((c) => c.split('-')[0].toLowerCase() === s.split('-')[0]) : undefined; };
+    let saved = null;
+    try { saved = localStorage.getItem('scenecv.lang'); } catch { /* 隐私模式 */ }
+    html.dataset.langDefault = html.lang || 'en';
+    const lang = fit(q.get('lang')) || fit(saved) || (navigator.languages || [navigator.language]).map(fit).find(Boolean) || fit(html.lang) || offered[0];
+    if (fit(q.get('lang'))) try { localStorage.setItem('scenecv.lang', lang); } catch { /* 不记 */ }
+    html.lang = lang;
+    if (!/^en\b/i.test(lang)) {
+      html.classList.add('i18n-wait');
+      setTimeout(() => html.classList.remove('i18n-wait'), 4000); // 万一 js/i18n.js 没加载上：别一直藏着
+    }
+  } catch { /* 出错就按原来的 <html lang> */ }
   let gl = null, soft = false;
   try { gl = document.createElement('canvas').getContext('webgl2'); } catch { /* 没有 WebGL */ }
   if (gl) {
@@ -125,7 +147,7 @@
   <header class="hero">
     <h1 data-name>Your Name</h1>
     <p class="tagline">One line about you: what you do, where, and what you care about.</p>
-    <p class="notice" id="try-room" hidden><span data-why="gpu">Your device may struggle with the 3D room, so this text version is shown first.</span><span data-why="phone">The 3D room is made for bigger screens, so phones get this text version first.</span> <a href="?room=1">Try the 3D room anyway →</a></p>
+    <p class="notice" id="try-room" hidden><span data-why="gpu" data-i18n="plain.gpu">Your device may struggle with the 3D room, so this text version is shown first.</span><span data-why="phone" data-i18n="plain.phone">The 3D room is made for bigger screens, so phones get this text version first.</span> <a href="?room=1" data-i18n="plain.tryRoom">Try the 3D room anyway →</a></p>
   </header>
 
   <section id="about" data-nav="About">
@@ -136,14 +158,15 @@
     <!--
       书桌房间那台旧电脑上的菜单（js/pc.js）：放简历装不下的东西，和桌上那摞论文、报道，电视里的作品各管一摊。
       上面几段 p 是没有菜单时电脑上的字，菜单不影响它们。
-        div.pc-menu        一种语言一份菜单：lang 是语言，data-label 是电脑上切换语言时显示的名字；电脑默认用和 <html lang> 一样的那份
+        div.pc-menu        一种语言一份菜单：lang 是语言，data-label 是电脑上切换语言时显示的名字；电脑默认用和界面语言一样的那份，
+                           没有就用英文那份（data-l10n：纯文字版只显示界面语言那份，见 js/i18n.js pickVersions）
         article            菜单里的一项：data-cmd 是电脑上显示的命令名，h3 是这一项的中文 / 英文名字
           只有 p           一页文字（打字机效果一个字一个字打出来）；data-updated 是"更新于"
           ol > li          一个列表（时间线、笔记、问答）：b 是这一条的标题，p 是点开以后的内容；
                            data-when 是时间；data-tape 写作品里某盘录像带标题里的一个词，点开后可以"在电视上播放"
       下面都是样例，换成你自己的话；用不上的项整段删掉就行。
     -->
-    <div class="pc-menu" lang="zh-CN" data-label="中文">
+    <div class="pc-menu" lang="zh-CN" data-label="中文" data-l10n="pc-menu">
       <article data-cmd="WHOAMI">
         <h3>自我介绍</h3>
         <p>用两三句话介绍自己：在哪里读书或工作，研究或关心什么方向。</p>
@@ -187,7 +210,7 @@
         </ol>
       </article>
     </div>
-    <div class="pc-menu" lang="en" data-label="EN">
+    <div class="pc-menu" lang="en" data-label="EN" data-l10n="pc-menu">
       <article data-cmd="WHOAMI">
         <h3>Who I am</h3>
         <p>Two or three sentences about yourself: where you study or work, and what you research or care about.</p>
@@ -231,6 +254,94 @@
         </ol>
       </article>
     </div>
+    <div class="pc-menu" lang="fr" data-label="FR" data-l10n="pc-menu">
+      <article data-cmd="WHOAMI">
+        <h3>Qui je suis</h3>
+        <p>Deux ou trois phrases sur vous&#8239;: où vous étudiez ou travaillez, ce que vous cherchez ou ce qui vous tient à cœur.</p>
+        <p>Un autre paragraphe sur votre parcours&#8239;: d’où vous êtes parti, vers quoi vous êtes allé, et pourquoi.</p>
+        <p>Cet ordinateur garde ce qu’un CV ne peut pas dire&#8239;: ce que je fais en ce moment, mon parcours et ma façon d’aborder les problèmes. Mes publications, et une coupure de presse, sont sur le bureau — cliquez sur la pile pour la prendre. Les projets eux-mêmes passent à la télé, à droite.</p>
+      </article>
+      <article data-cmd="NOW" data-updated="2026.11">
+        <h3>En ce moment</h3>
+        <p>Ce sur quoi vous travaillez en ce moment&#8239;: où, quoi, et quel problème cela résout.</p>
+        <p>La prochaine occasion que vous cherchez, ou ce que vous préparez.</p>
+      </article>
+      <article data-cmd="TIMELINE">
+        <h3>Mon parcours</h3>
+        <ol>
+          <li data-when="2023.09"><b>Votre université · Votre filière</b>
+            <p>Une ou deux phrases qui s’ouvrent au clic&#8239;: ce qu’était cette étape et ce que vous en avez retiré.</p></li>
+          <li data-when="2024" data-tape="Unfog"><b>Un premier projet</b>
+            <p>Les entrées avec data-tape se terminent par «&#8239;Lire sur la télé&#8239;», qui charge la cassette dont le nom contient ce mot.</p></li>
+          <li data-when="2025" data-tape="Project B"><b>Un stage</b>
+            <p>Où, ce que vous y avez fait, et ce que cela a changé.</p></li>
+          <li data-when="2026" data-tape="Project C"><b>Un article ou un concours</b>
+            <p>Le problème, votre part, et le résultat qui compte le plus.</p></li>
+        </ol>
+      </article>
+      <article data-cmd="NOTES">
+        <h3>Ma façon de penser</h3>
+        <ol>
+          <li><b>Une manière de travailler à laquelle vous croyez</b>
+            <p>Ce qu’elle est, et ce qui vous l’a apprise.</p></li>
+          <li><b>Une autre</b>
+            <p>Un exemple concret, idéalement avec un chiffre.</p></li>
+        </ol>
+      </article>
+      <article data-cmd="ASK">
+        <h3>Questions</h3>
+        <ol>
+          <li><b>Une question qu’on vous pose souvent&#8239;?</b>
+            <p>Votre réponse.</p></li>
+          <li><b>Comment vous joindre&#8239;?</b>
+            <p>Les coordonnées sont dans le bloc-notes sur le bureau. Les publications aussi sont sur le bureau — cliquez sur la pile pour les prendre.</p></li>
+        </ol>
+      </article>
+    </div>
+    <div class="pc-menu" lang="ja" data-label="日本語" data-l10n="pc-menu">
+      <article data-cmd="WHOAMI">
+        <h3>自己紹介</h3>
+        <p>自分について 2、3 文で：どこで学んでいるか、働いているか、何を研究しているか、何に関心があるか。</p>
+        <p>もう一段落、ここまでの道のりを：どこから始めて、何に移り、なぜそうしたのか。</p>
+        <p>このパソコンには、履歴書に書ききれないことを入れています。いま取り組んでいること、ここまでの道のり、問題の考え方。論文と新聞の切り抜きは机の上にあり、書類の束をクリックすると手に取れます。作ったものは右のテレビで流れています。</p>
+      </article>
+      <article data-cmd="NOW" data-updated="2026.11">
+        <h3>近況</h3>
+        <p>いま取り組んでいること：どこで、何を、どんな問題を解こうとしているのか。</p>
+        <p>次に探している機会や、いま準備していること。</p>
+      </article>
+      <article data-cmd="TIMELINE">
+        <h3>ここまでの道のり</h3>
+        <ol>
+          <li data-when="2023.09"><b>〇〇大学 · 〇〇専攻</b>
+            <p>クリックすると開く一、二文：この一歩が何だったのか、そこで何を得たのか。</p></li>
+          <li data-when="2024" data-tape="Unfog"><b>最初のプロジェクト</b>
+            <p>data-tape を書いた項目は、開くと最後の行が「テレビで再生」になり、名前にその語を含むテープに入れ替わります。</p></li>
+          <li data-when="2025" data-tape="Project B"><b>インターンシップ</b>
+            <p>どこで、何をして、何が変わったのか。</p></li>
+          <li data-when="2026" data-tape="Project C"><b>論文やコンテスト</b>
+            <p>問題、自分の担当、いちばん大事な結果。</p></li>
+        </ol>
+      </article>
+      <article data-cmd="NOTES">
+        <h3>考え方</h3>
+        <ol>
+          <li><b>大切にしている仕事の進め方</b>
+            <p>それが何か、何から学んだのか。</p></li>
+          <li><b>もうひとつ</b>
+            <p>具体的な例を、できれば数字と一緒に。</p></li>
+        </ol>
+      </article>
+      <article data-cmd="ASK">
+        <h3>質問</h3>
+        <ol>
+          <li><b>よく聞かれる質問は？</b>
+            <p>その答え。</p></li>
+          <li><b>連絡するには？</b>
+            <p>連絡先は机の上のメモ帳にあります。論文も机の上にあるので、書類の束をクリックすれば手に取れます。</p></li>
+        </ol>
+      </article>
+    </div>
   </section>
 
   <section id="papers" data-nav="Papers">
@@ -250,7 +361,7 @@
       桌上那摞纸的纸面是烘焙进房间的（blender/bake_room.py 用 scripts/render-papers.mjs 截的这几页），改了第一页记得重新截图、烘焙。
     -->
     <div class="pp-docs">
-      <article class="pp-doc" data-label="News" data-slug="news" data-bind="fold">
+      <article class="pp-doc" data-l10n="news" data-label="News" data-slug="news" data-bind="fold">
         <div class="pp-frame">
           <div class="pp-page pp-news">
             <div class="head">
@@ -346,7 +457,7 @@
           </div>
         </div>
       </article>
-      <article class="pp-doc" data-label="Conference" data-slug="conference" data-bind="staple" data-tabs="2:y:Fig. 2|2:b:Tab. 1|3:p:Refs">
+      <article class="pp-doc" data-l10n="conference" data-label="Conference" data-slug="conference" data-bind="staple" data-tabs="2:y:Fig. 2|2:b:Tab. 1|3:p:Refs">
         <div class="pp-frame">
           <div class="pp-page pp-conf">
             <div class="arx">arXiv:2611.04817v1 [cs.RO] 24 Nov 2026</div>
@@ -469,7 +580,7 @@
         </div>
         </div>
       </article>
-      <article class="pp-doc" data-label="Journal" data-slug="journal" data-bind="clip">
+      <article class="pp-doc" data-l10n="journal" data-label="Journal" data-slug="journal" data-bind="clip">
         <div class="pp-frame">
           <div class="pp-page pp-jour">
             <span class="pen" style="left:150px;top:40px;transform:rotate(-2deg)">accepted · print 3 copies</span>
@@ -584,6 +695,1017 @@
               <p class="bm"><b>Correspondence</b> should be addressed to Advisor Name.</p>
             </div>
             <div class="foot"><span>Journal Name | Vol 000 | 24 November 2026</span><span>3</span></div>
+        </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="news" data-label="报纸" lang="zh-CN" data-slug="news" data-bind="fold">
+        <div class="pp-frame">
+          <div class="pp-page pp-news">
+            <div class="head">
+              <div class="ear">今日 雨<br>最高 14° · 最低 9°</div>
+              <div class="mast">Your City Daily</div>
+              <div class="ear">晚报<br>城市版</div>
+            </div>
+            <div class="dl"><span>第 12 卷 · 第 318 期</span><span>2026 年 11 月 24 日 星期二</span><span>¥2.00</span></div>
+            <div class="kicker">校园</div>
+            <div class="hl">大学生的机器人“看两遍就会”<br>摘得全国大奖</div>
+            <p class="deck">21 岁的你的名字，用一条拼凑出来的机械臂和一个便宜的摄像头，击败了来自 40 所大学的队伍。</p>
+            <div class="grid">
+              <div class="main">
+                <div class="photo"><span class="win"></span><span class="arm"></span><span class="hd p1"></span><span class="bd p1"></span><span class="hd p2"></span><span class="bd p2"></span></div>
+                <p class="cap">周一，你的名字（左）和合作者姓名在学校机器人实验室测试机械臂。<b>本报记者 摄</b></p>
+                <div class="by">本报记者 某某</div>
+                <div class="story">
+                  <p class="dc">你的名字实验台上的这台机器人看上去并不起眼：一条铝制机械臂、一个摄像头，外加一团用胶带缠起来的线缆。上周，它从 40 所大学的参赛作品中胜出，拿下全国大学生机器人大赛一等奖。</p>
+                  <p>“你做两遍给它看，它就学会了，”某某大学大三学生你的名字说，“然后它自己试，失败了再试。我做的大部分工作，就是让失败的代价小一点。”</p>
+                  <p>评委特别提到，这条机械臂能拿起从没见过的东西，其中包括一只难倒了大多数参赛队的玻璃杯。它背后的方法已经写成论文，目前正在一个国际会议审稿。</p>
+                  <p>负责学校机器人实验室的导师姓名说，这个项目起初只是一次暑期练习。“我给了学生一条坏掉的机械臂和一个月时间，”导师姓名说，“你的名字带回来一台能用的机器人，还有一张清单，列着它还有哪些毛病。”</p>
+                  <p>并不是一切都按计划进行。决赛里，机械臂第一次抓取就把东西掉了，团队只有四分钟重启系统。“这个我们也练过，”队友合作者姓名说，“重启是我们唯一有把握的事。”</p>
+                  <p>奖项附带一笔科研经费，团队打算用它再造一条机械臂，让两台机器人互相练习。</p>
+                  <p>你的名字在老码头附近长大，家里开着一间自行车修理铺。“修自行车其实差不多，”你的名字说，“先看哪里坏了，再一次只改一处。”</p>
+                  <p>本周六，团队将在市科学馆展出这台机器人，免费参观。</p>
+                  <p class="jump">下转第 4 版</p>
+                </div>
+              </div>
+              <aside class="side">
+                <h4>简讯</h4>
+                <div><h5>地铁 4 号线通到码头</h5>交通管理部门表示，延长线新增三座车站，高峰时段每六分钟一班。</div>
+                <div><h5>考试期间图书馆延长开放</h5>自周一起，整个考试期间主图书馆都开到午夜。</div>
+                <div><h5>夜市回来了</h5>河堤夏季维修完工，沿河的摊位周五重新开张。</div>
+                <div class="wx">天气<strong>14° / 9°</strong>雨一直下到周四，周末转晴。</div>
+              </aside>
+            </div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-news pp-news-in">
+            <div class="folio"><span>4</span><span class="fmast">Your City Daily</span><span>2026 年 11 月 24 日 星期二</span></div>
+            <div class="kicker">校园</div>
+            <div class="hl2">团队打算再造一条机械臂 让两台机器人互相练习</div>
+            <div class="jumpfrom">上接第 1 版 · 机器人</div>
+            <div class="grid2">
+              <div class="story2">
+                <p class="dc">你的名字是在宿舍里造出第一版机械臂的，用的是一套二手套件，摄像头拿胶带绑在手腕上。夹爪是在学校图书馆打印的，那里的 3D 打印机早上九点前对学生免费。</p>
+                <p>突破出现在十月：团队不再想方设法让机器人成功，而是开始数它是怎么失败的。“每一只掉下去的杯子都告诉了我们一些东西，”合作者姓名说，“我们只需要把它记下来。”</p>
+                <p>方法说起来很简单。机器人先看人把一个物体拿起来两次，然后自己试。每一次失败都会在夜里放进计算机仿真里重演，到了早上，机器人已经把同一个抓取练了几千遍。</p>
+                <p class="pull">“每一只掉下去的杯子都告诉了我们一些东西。”<span>合作者姓名，队友</span></p>
+                <p>玻璃是最难的考验。测深度的相机会直接看穿玻璃，所以大多数机器人伸手去抓的杯子，并不在它们以为的地方。团队的机器人会把自己的相机挪动几厘米，比较前后两个画面，就像人歪一下头来判断远近。</p>
+                <p>导师姓名说，这个结果让系里很意外。“我们有贵一百倍的机器人，”导师姓名说，“没有一台能拿起高脚杯。”</p>
+                <p>奖金将用来买第二条机械臂。有了两条，团队希望两台机器人能轮流来：一台出题，另一台学，然后交换。</p>
+                <p>团队已受邀明年在一个国际会议上展示这项工作。在那之前，机械臂就待在机器人实验室窗边的工作台上，每天夜里都在练习。</p>
+                <p>团队里并不是人人都学机器人。合作者姓名听了一场光学讲座后从物理系转过来，机器人每晚待在里面练习的那个仿真器就出自其手。“我以前从没碰过机器人，”合作者姓名说，“但我知道光穿过玻璃会怎样弯折，结果这一点很要紧。”</p>
+                <p>评委也注意到这个项目花钱之少。除了机械臂和相机，团队用的都是实验室备件抽屉里的零件和免费软件。完整的物料清单连每颗螺丝的价格都列着，和论文一起公开，好让别的学生也能造出同样的机器人。</p>
+                <p>导师姓名说这是有意为之。“一个只在大预算实验室里才成立的结果，对谁都没多大用处，”导师姓名说，“我们想做一个中学也能照着做的东西。”</p>
+                <p>已经有几所学校来问了。码头附近的一所中学打算春天造一条自己的机械臂，团队每月去一次帮忙。</p>
+                <p>下一个考验是厨房。“和一水槽的碗碟比，杯子太简单了，”你的名字说，“但那才是机器人真正能帮上人的地方。”</p>
+                <p>“它从来不会烦，”你的名字补充道，“这是它唯一比我们强的地方。”</p>
+                <h5 class="bh">校园短讯</h5>
+                <p class="bi"><b>机器人社招新。</b>学生机器人社每周四 19:00 在工程楼活动。不需要经验，工具和备件由社团提供。</p>
+                <p class="bi"><b>周六开放实验室。</b>科学馆开放日当天 14:00 至 16:00，机器人实验室对外开放，参观者可以亲手教机械臂做一件事。</p>
+                <p class="bi"><b>论文已公开。</b>团队的论文连同完整的零件清单，已发布在学校网站上。</p>
+              </div>
+              <aside class="side2">
+                <div class="photo photo2"><span class="cup"></span><span class="arm"></span></div>
+                <p class="cap">机械臂合拢在一只玻璃杯上，决赛中难倒大多数机器人的正是它。<b>本报记者 摄</b></p>
+                <div class="box">
+                  <h4>它怎么学</h4>
+                  <ol>
+                    <li>看人把任务做两遍。</li>
+                    <li>自己试，记下在哪里失败。</li>
+                    <li>夜里在仿真中重演失败。</li>
+                    <li>第二天早上再试。</li>
+                  </ol>
+                </div>
+                <div class="box nums">
+                  <h4>数字</h4>
+                  <p><b>40</b> 所大学进入决赛</p>
+                  <p><b>2</b> 次示范学会一个任务</p>
+                  <p><b>78%</b> 玻璃器皿抓取成功率</p>
+                </div>
+                <div class="box">
+                  <h4>团队</h4>
+                  <p><b>你的名字</b> · 方法与机器人</p>
+                  <p><b>合作者姓名</b> · 仿真</p>
+                  <p><b>导师姓名</b> · 机器人实验室</p>
+                </div>
+              </aside>
+            </div>
+            <div class="ad">城市科学馆开放日<small>周六 10:00–17:00 · 来看获奖的机器人 · 免费入场</small></div>
+          </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="conference" data-label="会议论文" lang="zh-CN" data-slug="conference" data-bind="staple" data-tabs="2:y:图 2|2:b:表 1|3:p:文献">
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <div class="arx">arXiv:2611.04817v1 [cs.RO] 24 Nov 2026</div>
+            <span class="pen" style="right:78px;top:20px;transform:rotate(-3deg)">第三版 · 周五前交给导师</span>
+            <span class="pen" style="right:8px;top:560px;transform:rotate(-7deg);font-size:22px;text-align:center">为什么<br>是 40k？</span>
+            <div class="t">论文题目：用一句话说清方法做了什么</div>
+            <div class="au"><span>你的名字<sup>1</sup></span><span>合作者姓名<sup>2</sup></span><span>导师姓名<sup>1</sup></span></div>
+            <div class="af"><sup>1</sup>你的大学 &nbsp;&nbsp; <sup>2</sup>合作实验室</div>
+            <div class="em">{you, advisor}@example.edu</div>
+            <figure class="teaser">
+              <div class="panels">
+                <div class="ph input"><b></b><i></i></div>
+                <div class="ph blur"><b></b><b></b><i></i></div>
+                <div class="ph"><b></b><i></i></div>
+                <div class="ph ref"><b></b><i></i></div>
+              </div>
+              <div class="labs"><span>输入</span><span>基线 [12]</span><span>本文</span><span>参考</span></div>
+              <figcaption><b>图 1.</b> 这里放最能说明你这篇论文的那一张图。拿起这份打印稿的人会先看它，所以要说清该比什么：基线方法在机械爪伸向玻璃杯时把爪子拖出了残影，而我们的方法让爪子和玻璃杯都保持清晰。</figcaption>
+            </figure>
+            <div class="cols">
+              <div class="h abs-h">摘要</div>
+              <p class="abs">把这一段换成你的摘要。从桌上拿起这份打印稿的人，往往只读题目、这一段和图 1，别的都不看，所以要用五句话把整篇论文讲完：问题是什么，现有方法为什么不够，你的想法，你怎么验证，最强的结果。例如：<mark class="hm">在不透明物体上训练出来的抓取规划器会漏掉透明物体</mark>，因为深度传感器会直接看穿它们。我们用两个视角加上机械爪的一小段运动来预测深度，并在 4 万个仿真场景上训练规划器。在两个真实机器人基准上，玻璃器皿的抓取成功率从 41% 提高到 <span class="pc">78%</span>，速度没有损失。</p>
+              <div class="h">1. 引言</div>
+              <p>这一页是一篇论文刚从打印机里出来时的第一页，用的是常见的会议双栏版式：居中的标题区，一张横跨两栏的图，然后是摘要，以及两端对齐的双栏正文。左边页边那一行是 arXiv 给每篇预印本盖的印记，论文公开以后就留着它。</p>
+              <p>引言先讲任务，以及它为什么对实验室以外的人也重要。然后指出空白：现有方法假设了什么，这个假设在什么情况下会失效。<span class="pu">一个具体的失败例子，比如图 1 里拖出残影的机械爪，</span>比一段形容词有用得多。</p>
+              <p>接着，<mark class="hm">用一句大一新生也能复述的话讲出核心想法</mark>。说清你改了什么，而不只是你做到了什么。方法如果有名字，就在这里引入，并且在每张图、每个表、每段图注里都用同一个名字，这样直接翻到表 2 的读者也知道哪一行是你的。</p>
+              <p>引言最后列出贡献，通常是一个短列表：</p>
+              <ul>
+                <li>一个在某件事上做得更好的方法，一行说清。</li>
+                <li>如果你建了数据集或基准，写明它的规模。</li>
+                <li>在两个以上基准上的实验，以及逐个去掉每个部分的消融实验。</li>
+              </ul>
+              <p>代码和数据的链接按印出来的样子写，比如 github.com/your-name/your-project，这样手里拿着纸质版的人也找得到。</p>
+              <div class="h">2. 相关工作</div>
+              <p>按思路而不是按年份给已有工作分组。每一组用一句话说它做了什么，再用一句话说你的工作有什么不同 [3, 7, 12]。引用保持方括号里的数字，完整的列表放在文末。</p>
+              <p><b>学习抓取。</b>早期的系统把物体模型和深度图做匹配 [4, 9]。基于学习的规划器 [2, 15] 用在数百万次抓取上训练出来的网络取代了模型，但它们仍然从同一个传感器读取深度，而透明物体恰恰就在这里失效。</p>
+              <p><b>深度补全。</b>另一类工作在规划之前先修补深度图 [6, 11, 18]。这些方法需要干净的背景，每帧还要花上几秒，这就排除了我们研究的闭环场景。我们的模型则把机械爪自身的运动当作第二个视角，不需要额外的相机，并且以和规划器相同的频率在控制回路里运行。</p>
+              <div class="h">3. 方法</div>
+              <p>方法一节先用一段和某张图对应的概述开头：输入是什么，输出是什么，中间分哪两三个阶段。然后每个阶段一个小节，顺序和图一致，让读者可以一根手指按着图 2 往下读。</p>
+              <p>每个符号第一次出现时就给出定义。给定相隔一小段机械爪运动 <i>T</i> 拍下的两帧 <i>I</i><sub>1</sub> 和 <i>I</i><sub>2</sub>，网络为第一帧预测深度图 <i>D</i>；训练时最小化把一帧变换到另一帧之后的光度误差，再加上一项以 <i>λ</i> 加权的平滑项。完整的损失写成带编号的公式，并保留编号，后面的章节才能引用它。</p>
+              <p>说明哪些是固定的，哪些是学出来的。在纸上读论文的审稿人点不开你的代码，所以光靠正文就必须足以复现方法。</p>
+            </div>
+            <div class="pg">1</div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <figure class="pipe">
+              <div class="pipe-row">
+                <div class="pb img">I<sub>1</sub>, I<sub>2</sub><small>两帧</small></div><div class="pa">→</div>
+                <div class="pb">深度网络<small>共享编码器</small></div><div class="pa">→</div>
+                <div class="pb">深度 <i>D</i><small>逐像素</small></div><div class="pa">→</div>
+                <div class="pb">抓取规划器<small>6 自由度位姿</small></div>
+              </div>
+              <div class="loop">机械爪的下一段运动 <i>T</i> 带来下一对帧</div>
+              <figcaption><b>图 2.</b> 方法概览。相隔一小段机械爪运动拍下的两帧经过共享编码器；预测出的深度交给现成的抓取规划器，规划器的下一段运动又提供下一对帧。</figcaption>
+            </figure>
+            <div class="cols">
+              <div class="h">3.1 由机械爪运动得到深度</div>
+              <p>给定两帧 <i>I</i><sub>1</sub>、<i>I</i><sub>2</sub> 以及两者之间已知的运动 <i>T</i>，网络为第一帧预测深度图 <i>D</i>。我们用 <i>D</i> 和 <i>T</i> 把 <i>I</i><sub>2</sub> 变换到第一个视角，以光度差异作为训练信号，因此不需要真实深度：</p>
+              <div class="eq"><i>L</i> = <i>L</i><sub>photo</sub> + <i>λ</i> <i>L</i><sub>smooth</sub><span>(1)</span></div>
+              <p>其中 <i>L</i><sub>smooth</sub> 在图像平坦处惩罚深度梯度，所有实验中 <i>λ</i> = 0.1。透明表面会破坏光度项，因为背景在它们后面移动；对正反两个方向变换误差都一直很高的像素，我们把它们遮掉。</p>
+              <div class="h">3.2 闭合回路</div>
+              <p>规划器根据 <i>D</i> 提出一个抓取，机械爪先朝它移动 2 cm，再做下一次预测。因此每一步都会白白多得一对新的帧，机械爪离物体越近，深度就越清晰。</p>
+              <div class="h">4. 实验</div>
+              <p>我们在两个真实机器人基准上测试，共 12 个透明物体和 20 个不透明物体，每种方法、每种设置各抓取 200 次。物体被抬起 10 cm 并保持 3 秒，才算一次成功的抓取。</p>
+              <table class="bt">
+                <caption><b>表 1.</b> 抓取成功率（%）与每次预测的耗时。最佳结果加粗。</caption>
+                <thead><tr><th>方法</th><th>玻璃</th><th>不透明</th><th>毫秒</th></tr></thead>
+                <tbody><tr><td>仅规划器 [2]</td><td>41.2</td><td>88.0</td><td><b>32</b></td></tr><tr><td>深度补全 [6]</td><td>63.5</td><td>86.1</td><td>410</td></tr><tr><td>双相机 [11]</td><td>70.1</td><td>88.4</td><td>58</td></tr><tr><td>本文</td><td><b>78.4</b></td><td><b>89.2</b></td><td>35</td></tr></tbody>
+              </table>
+              <p>表 1 给出主要结果。单用规划器，大多数玻璃器皿都抓不起来；深度补全有帮助，但对闭环控制来说太慢。我们的方法在玻璃上达到 78.4%，速度几乎和规划器本身一样快，而且不影响不透明物体。</p>
+              <p><b>消融实验。</b>去掉遮罩后，玻璃上的成功率降到 66%；把机械爪的运动换成一台固定的第二相机，会损失 8 个百分点，因为在近距离下固定基线太短。</p>
+            </div>
+            <div class="pg">2</div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <div class="cols">
+              <p>失败的情况分为两类：高脚杯细细的杯脚被网络抹平了；摆在镜子前的物体，让变换找到了一个自洽却错误的表面。两类都出现在补充视频中。</p>
+              <div class="h">5. 结论</div>
+              <p>写清你证明了什么，以及还没有覆盖什么。用一段话讲：方法、最强的数字、主要的局限，以及读者可以接着做的下一步。不要逐字重复摘要。</p>
+              <p><b>致谢。</b>感谢让这项工作成为可能的人和基金，也感谢借给你机器人的人。</p>
+              <div class="h">参考文献</div>
+              <ol class="rl">
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasping transparent objects. In Proc. ICCV, pages 1–9, 2014.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on depth from camera motion. In Proc. ICRA, pages 38–46, 2019.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on closed-loop grasp planning. In Proc. CoRL, pages 75–83, 2024.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on depth completion for robots. In Proc. RSS, pages 112–120, 2017.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on self-supervised depth. IEEE Robotics and Automation Letters, pages 149–157, 2022.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on household manipulation benchmarks. In Proc. ECCV, pages 186–194, 2015.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on learning from demonstrations. In Proc. IROS, pages 223–231, 2020.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on visual servoing. In Advances in NeurIPS, pages 260–268, 2025.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasp quality networks. In Proc. ICCV, pages 297–305, 2018.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on simulation-to-real transfer. In Proc. ICRA, pages 34–42, 2023.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on active perception. In Proc. CoRL, pages 71–79, 2016.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on photometric losses. In Proc. RSS, pages 108–116, 2021.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on tactile feedback in grasping. IEEE Robotics and Automation Letters, pages 145–153, 2014.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on multi-view stereo. In Proc. ECCV, pages 182–190, 2019.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on object pose estimation. In Proc. IROS, pages 219–227, 2024.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on policy learning from video. In Advances in NeurIPS, pages 256–264, 2017.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasping transparent objects. In Proc. ICCV, pages 293–301, 2022.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on depth from camera motion. In Proc. ICRA, pages 30–38, 2015.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on closed-loop grasp planning. In Proc. CoRL, pages 67–75, 2020.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on depth completion for robots. In Proc. RSS, pages 104–112, 2025.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on self-supervised depth. IEEE Robotics and Automation Letters, pages 141–149, 2018.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on household manipulation benchmarks. In Proc. ECCV, pages 178–186, 2023.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on learning from demonstrations. In Proc. IROS, pages 215–223, 2016.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on visual servoing. In Advances in NeurIPS, pages 252–260, 2021.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasp quality networks. In Proc. ICCV, pages 289–297, 2014.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on simulation-to-real transfer. In Proc. ICRA, pages 26–34, 2019.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on active perception. In Proc. CoRL, pages 63–71, 2024.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on photometric losses. In Proc. RSS, pages 100–108, 2017.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on tactile feedback in grasping. IEEE Robotics and Automation Letters, pages 137–145, 2022.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on multi-view stereo. In Proc. ECCV, pages 174–182, 2015.</li>
+                  </ol>
+            </div>
+            <div class="pg">3</div>
+        </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="journal" data-label="期刊论文" lang="zh-CN" data-slug="journal" data-bind="clip">
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <span class="pen" style="left:150px;top:40px;transform:rotate(-2deg)">已录用 · 打印三份</span>
+            <div class="top"><span class="kind">论文</span><span class="doi">https://doi.org/10.0000/example-2026-0001</span></div>
+            <div class="t">论文题目，按期刊的习惯写成一句完整的话</div>
+            <div class="au">你的名字<sup>1</sup>、合作者姓名<sup>2</sup>、第二合作者<sup>1,2</sup> 和导师姓名<sup>1</sup> ✉</div>
+            <div class="lead">
+              <div class="meta"><span><b>收稿：</b>2026 年 3 月 3 日</span><span><b>录用：</b>2026 年 10 月 9 日</span><span><b>在线发表：</b>2026 年 11 月 24 日</span><span class="chk">检查更新</span></div>
+              <p class="sum">这类期刊以一段两百来字的粗体摘要开篇，写给所有科学工作者，而不只是你所在领域的人。前两句交代背景，第三句点出尚未解决的问题。然后说你发现了什么、怎么发现的，以及它为什么改变了这个领域的人能做的事。这里不用缩写，也不加引用：只读完这一段的读者，也应该能向同事讲清这篇论文表明了什么。只靠几次示范来学习的机器人，碰到透明和反光的物体依然会失败，而真实的厨房里到处都是这类物体。我们在这里表明，<mark class="hm">机器人自己机械爪的运动就足以恢复缺失的深度</mark>，把玻璃器皿的抓取成功率从 41% 提高到 78%。</p>
+            </div>
+            <div class="cols">
+              <p class="first">这张纸展示的是一篇期刊论文的首页，用的是《自然》等期刊的双栏样式：标题用粗重的无衬线字体横贯版面，作者紧随其后，投稿和录用日期排在摘要旁边那条窄窄的边栏里。</p>
+              <p>正文随后直接开始，不加标题。开头几段写给相邻领域的读者：已经知道什么，还缺什么，你打算检验什么。这类期刊的正文里什么都不编号，各节只用简短的粗体标题。</p>
+              <div class="h">两次示范学会一个抓取</div>
+              <p class="first">先用文字描述方法，公式留到文末的“方法”部分。一张拿一个例子展示完整流程的图（图 1a），能省下一页的描述。</p>
+              <p>报告主要结果时带上不确定度，例如<mark class="hm">五次运行的成功率为 78 ± 4%</mark>，而最强的基线是 41 ± 6%（图 1b），并说明每个数字来自多少次试验。</p>
+              <p>每段只讲一件事。这类期刊会大刀阔斧地删减过长的正文，所以专家需要、普通读者不需要的内容，比如超参数、完整的基线列表或者硬件，都放进“方法”部分，在那里想写多长都行。想复现这台机器人的读者，应该不用翻正文，就能在那里找到一切。</p>
+              <figure>
+                <svg viewBox="0 0 330 150" role="img" aria-label="Two-panel chart">
+                  <text x="2" y="12" font-family="Libre Franklin, Arial" font-weight="800" font-size="12" fill="#1d1b18">a</text>
+                  <text x="172" y="12" font-family="Libre Franklin, Arial" font-weight="800" font-size="12" fill="#1d1b18">b</text>
+                  <g stroke="#8d877c" stroke-width=".8"><line x1="18" y1="128" x2="160" y2="128"/><line x1="18" y1="20" x2="18" y2="128"/><line x1="188" y1="128" x2="326" y2="128"/><line x1="188" y1="20" x2="188" y2="128"/></g>
+                  <g fill="#b3ada2"><rect x="24" y="86" width="9" height="42"/><rect x="47" y="70" width="9" height="58"/><rect x="70" y="92" width="9" height="36"/><rect x="93" y="60" width="9" height="68"/><rect x="116" y="96" width="9" height="32"/><rect x="139" y="78" width="9" height="50"/></g>
+                  <g fill="#3b6c9a"><rect x="33" y="44" width="9" height="84"/><rect x="56" y="36" width="9" height="92"/><rect x="79" y="50" width="9" height="78"/><rect x="102" y="30" width="9" height="98"/><rect x="125" y="56" width="9" height="72"/><rect x="148" y="40" width="9" height="88"/></g>
+                  <polyline points="196,110 228,96 260,88 292,84 320,82" fill="none" stroke="#b3ada2" stroke-width="2"/>
+                  <polyline points="196,96 228,64 260,46 292,38 320,34" fill="none" stroke="#3b6c9a" stroke-width="2"/>
+                  <g fill="#3b6c9a"><circle cx="196" cy="96" r="2.6"/><circle cx="228" cy="64" r="2.6"/><circle cx="260" cy="46" r="2.6"/><circle cx="292" cy="38" r="2.6"/><circle cx="320" cy="34" r="2.6"/></g>
+                  <g font-family="Libre Franklin, Arial, 'PingFang SC'" font-size="8" fill="#5e584e"><text x="20" y="142">杯 · 碗 · 瓶 · 马克杯 · 花瓶 · 罐</text><text x="196" y="142">1</text><text x="228" y="142">2</text><text x="260" y="142">4</text><text x="292" y="142">8</text><text x="316" y="142">16</text></g>
+                </svg>
+                <figcaption><b>图 1 | 两次示范学会一个抓取。</b> <b>a</b>，基线（灰）和本文方法（蓝）在六类玻璃器皿上的成功率。<b>b</b>，成功率随示范次数的变化。这里省略了误差线；正式的图里要给出五次运行的标准差。</figcaption>
+              </figure>
+              <div class="h">在哪里失败</div>
+              <p class="first">论文敢于展示局限，读者才更信任它。指出方法在哪些条件下会失效，并在扩展数据里给每种情况各举一例。我们的模型在比机械爪视野还大的镜子面前，以及在机械爪靠近时仍在移动的物体上，依然会失败。</p>
+              <p>正文最后用两三句话说明这个结果让什么成为可能，和早期工作的详细比较留给讨论部分。</p>
+              <div class="h">展望</div>
+              <p class="first">同样的思路应该能用在任何能移动自己相机的机器人上。下一步是让机器人从一段用手机录下的示范里学习，这样任何人都能在家里教它认识一个新物体，既不需要深度传感器，也不需要实验室。</p>
+              <p>结尾写清结论的边界，而不是喊一句口号：你证明了什么，在哪些机器人上，在什么光照下。读者记得住最后一段，所以要让他们能准确地引用它。</p>
+            </div>
+            <div class="foot"><span>期刊名 | 第 000 卷 | 2026 年 11 月 24 日</span><span>1</span></div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <div class="mh">方法</div>
+            <div class="cols small">
+              <div class="h">机器人与传感器</div>
+              <p class="first">把硬件写到另一个实验室能买到或搭出同样装置的程度：机械臂、夹爪、相机及其安装位置，以及运行模型的计算机。写明型号和控制频率，这里是一台六轴机械臂，配平行夹爪和每秒 30 帧的腕部相机。</p>
+              <div class="h">训练数据</div>
+              <p class="first">说明每个训练样本从哪里来、一共有多少。我们用 312 个物体模型渲染了 40,000 个场景，其中三分之一是透明物体，光照和背景都做了随机化。</p>
+              <p>说明你排除了什么，以及为什么。两个视角里物体都被完全挡住的场景在训练前去掉了，约占总数的 3%。</p>
+              <table class="bt">
+                <caption><b>扩展数据表 1 | 各类物体的成功率。</b>五次运行、每次 40 次抓取的均值 ± 标准差。</caption>
+                <thead><tr><th>类别</th><th>基线</th><th>本文</th></tr></thead>
+                <tbody><tr><td>杯</td><td>44 ± 5</td><td>81 ± 3</td></tr><tr><td>碗</td><td>52 ± 6</td><td>84 ± 4</td></tr><tr><td>瓶</td><td>36 ± 7</td><td>74 ± 5</td></tr><tr><td>花瓶</td><td>30 ± 6</td><td>69 ± 6</td></tr></tbody>
+              </table>
+              <div class="h">评估</div>
+              <p class="first">在实验之前就定义好什么算成功，并说明由谁判定。物体被抬起 10 cm 并保持 3 秒算作成功抓取；试验由一位不知道当前运行的是哪种方法的人员评分。</p>
+              <div class="h">统计</div>
+              <p class="first">报告所用的检验、运行次数，以及误差线表示什么。方法之间的差异用五次运行上的双侧配对 t 检验来检验。</p>
+              <div class="h">报告摘要</div>
+              <p class="first">许多期刊在投稿时要求另附一份关于数据、代码和统计的清单。投稿时就填好，并让答案和本节保持一致。</p>
+            </div>
+            <div class="foot"><span>期刊名 | 第 000 卷 | 2026 年 11 月 24 日</span><span>2</span></div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <div class="cols small">
+              <div class="h">数据可用性</div>
+              <p class="first">说明数据在哪里下载、按什么许可发布，例如一个带永久标识符的公共仓库。不能公开的数据要写明，并给出原因。</p>
+              <div class="h">代码可用性</div>
+              <p class="first">给出仓库地址和论文所用的确切版本，例如 github.com/your-name/your-project，标签 v1.0。</p>
+              <ol class="rl">
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>3</b>, 103–112 (2014).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>10</b>, 214–223 (2019).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on closed-loop grasp planning. <i>Journal Name</i> <b>17</b>, 325–334 (2024).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on depth completion for robots. <i>Journal Name</i> <b>24</b>, 436–445 (2017).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on self-supervised depth. <i>Journal Name</i> <b>31</b>, 547–556 (2022).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on household manipulation benchmarks. <i>Journal Name</i> <b>38</b>, 658–667 (2015).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on learning from demonstrations. <i>Journal Name</i> <b>5</b>, 769–778 (2020).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on visual servoing. <i>Journal Name</i> <b>12</b>, 880–889 (2025).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasp quality networks. <i>Journal Name</i> <b>19</b>, 991–1000 (2018).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on simulation-to-real transfer. <i>Journal Name</i> <b>26</b>, 202–211 (2023).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on active perception. <i>Journal Name</i> <b>33</b>, 313–322 (2016).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on photometric losses. <i>Journal Name</i> <b>40</b>, 424–433 (2021).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on tactile feedback in grasping. <i>Journal Name</i> <b>7</b>, 535–544 (2014).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on multi-view stereo. <i>Journal Name</i> <b>14</b>, 646–655 (2019).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on object pose estimation. <i>Journal Name</i> <b>21</b>, 757–766 (2024).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on policy learning from video. <i>Journal Name</i> <b>28</b>, 868–877 (2017).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>35</b>, 979–988 (2022).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>42</b>, 190–199 (2015).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on closed-loop grasp planning. <i>Journal Name</i> <b>9</b>, 301–310 (2020).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on depth completion for robots. <i>Journal Name</i> <b>16</b>, 412–421 (2025).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on self-supervised depth. <i>Journal Name</i> <b>23</b>, 523–532 (2018).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on household manipulation benchmarks. <i>Journal Name</i> <b>30</b>, 634–643 (2023).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on learning from demonstrations. <i>Journal Name</i> <b>37</b>, 745–754 (2016).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on visual servoing. <i>Journal Name</i> <b>4</b>, 856–865 (2021).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasp quality networks. <i>Journal Name</i> <b>11</b>, 967–976 (2014).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on simulation-to-real transfer. <i>Journal Name</i> <b>18</b>, 178–187 (2019).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on active perception. <i>Journal Name</i> <b>25</b>, 289–298 (2024).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on photometric losses. <i>Journal Name</i> <b>32</b>, 400–409 (2017).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on tactile feedback in grasping. <i>Journal Name</i> <b>39</b>, 511–520 (2022).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on multi-view stereo. <i>Journal Name</i> <b>6</b>, 622–631 (2015).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on object pose estimation. <i>Journal Name</i> <b>13</b>, 733–742 (2020).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on policy learning from video. <i>Journal Name</i> <b>20</b>, 844–853 (2025).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>27</b>, 955–964 (2018).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>34</b>, 166–175 (2023).</li>
+                  </ol>
+              <p class="bm"><b>致谢</b> 感谢给予帮助的人、资助方和设施。</p>
+              <p class="bm"><b>作者贡献</b> Y.N. 设计了方法并完成实验。C.N. 搭建了机器人平台。A.N. 指导了项目。全体作者共同撰写了论文。</p>
+              <p class="bm"><b>利益冲突</b> 作者声明不存在利益冲突。</p>
+              <p class="bm"><b>通讯作者</b> 导师姓名。</p>
+            </div>
+            <div class="foot"><span>期刊名 | 第 000 卷 | 2026 年 11 月 24 日</span><span>3</span></div>
+        </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="news" data-label="Journal" lang="fr" data-slug="news" data-bind="fold">
+        <div class="pp-frame">
+          <div class="pp-page pp-news">
+            <div class="head">
+              <div class="ear">Aujourd’hui&#8239;: pluie<br>Max. 14° · min. 9°</div>
+              <div class="mast">Your City Daily</div>
+              <div class="ear">Dernière<br>édition</div>
+            </div>
+            <div class="dl"><span>Vol. XII · N° 318</span><span>Mardi 24 novembre 2026</span><span>2,00 ¥</span></div>
+            <div class="kicker">Campus</div>
+            <div class="hl">Le robot d’un étudiant apprend en regardant et décroche un prix national</div>
+            <p class="deck">Votre Nom, 21 ans, a battu des équipes de 40 universités avec un bras robotisé fait de pièces de récupération et d’une webcam bon marché.</p>
+            <div class="grid">
+              <div class="main">
+                <div class="photo"><span class="win"></span><span class="arm"></span><span class="hd p1"></span><span class="bd p1"></span><span class="hd p2"></span><span class="bd p2"></span></div>
+                <p class="cap">Votre Nom, à gauche, et Nom du coauteur testent le bras lundi au laboratoire de robotique de l’université. <b>PHOTO DE LA RÉDACTION</b></p>
+                <div class="by">Par A. Journaliste · Rédaction</div>
+                <div class="story">
+                  <p class="dc">Le robot posé sur l’établi de Votre Nom ne paie pas de mine&#8239;: un bras en aluminium, une webcam et un enchevêtrement de câbles tenus par du ruban adhésif. La semaine dernière, il a pourtant devancé 40 universités pour remporter le premier prix du concours national de robotique étudiante.</p>
+                  <p>«&#8239;Il apprend une tâche en vous regardant la faire deux fois&#8239;», explique Votre Nom, en troisième année à Votre Université. «&#8239;Ensuite, il essaie, il échoue et il recommence. L’essentiel de mon travail a été de rendre l’échec moins coûteux.&#8239;»</p>
+                  <p>Le jury a salué la capacité du bras à saisir des objets qu’il n’avait jamais vus, dont un verre qui a mis en échec la plupart des concurrents. La méthode est décrite dans un article en cours d’évaluation pour une conférence internationale.</p>
+                  <p>Nom du directeur, qui dirige le laboratoire de robotique de l’université, raconte que le projet a commencé comme un exercice d’été. «&#8239;J’ai donné aux étudiants un bras cassé et un mois&#8239;», se souvient Nom du directeur. «&#8239;Votre Nom m’a rapporté un robot qui marchait, et la liste de tout ce qui n’allait pas encore.&#8239;»</p>
+                  <p>Tout ne s’est pas passé comme prévu. En finale, le bras a lâché son premier objet, et l’équipe a eu quatre minutes pour redémarrer le système. «&#8239;Ça aussi, on l’avait répété&#8239;», raconte Nom du coauteur, membre de l’équipe. «&#8239;Redémarrer, c’était la seule chose dont on était sûrs.&#8239;»</p>
+                  <p>Le prix est assorti d’une bourse de recherche, que l’équipe compte consacrer à un second bras, pour que deux robots puissent s’entraîner l’un sur l’autre.</p>
+                  <p>Votre Nom a grandi près du vieux port, où la famille tenait un atelier de réparation de vélos. «&#8239;Réparer un vélo, ce n’est pas si différent&#8239;», dit Votre Nom. «&#8239;On regarde ce qui ne va pas, et on change une chose à la fois.&#8239;»</p>
+                  <p>L’équipe présentera le robot samedi au musée des sciences de la ville. Entrée libre.</p>
+                  <p class="jump">Suite en page 4</p>
+                </div>
+              </div>
+              <aside class="side">
+                <h4>En bref</h4>
+                <div><h5>La ligne 4 du métro atteint le port</h5>Le prolongement ajoute trois stations, avec un passage toutes les six minutes aux heures de pointe, selon la régie des transports.</div>
+                <div><h5>La bibliothèque ouvre tard pour les examens</h5>La bibliothèque principale restera ouverte jusqu’à minuit pendant toute la période d’examens, dès lundi.</div>
+                <div><h5>Le marché de nuit revient</h5>Les étals le long de la rivière rouvrent vendredi, après les travaux d’été sur les quais.</div>
+                <div class="wx">Météo<strong>14° / 9°</strong>Pluie jusqu’à jeudi, éclaircies ce week-end.</div>
+              </aside>
+            </div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-news pp-news-in">
+            <div class="folio"><span>4</span><span class="fmast">Your City Daily</span><span>Mardi 24 novembre 2026</span></div>
+            <div class="kicker">Campus</div>
+            <div class="hl2">L’équipe prévoit un second bras pour que deux robots s’entraînent l’un sur l’autre</div>
+            <div class="jumpfrom">Robot, suite de la page 1</div>
+            <div class="grid2">
+              <div class="story2">
+                <p class="dc">Votre Nom a construit la première version du bras dans une chambre d’étudiant, à partir d’un kit d’occasion et d’une webcam scotchée au poignet. La pince a été imprimée à la bibliothèque universitaire, où l’imprimante 3D est gratuite pour les étudiants avant neuf heures.</p>
+                <p>Le déclic est venu en octobre, quand l’équipe a cessé de vouloir faire réussir le robot pour commencer à compter ses échecs. «&#8239;Chaque tasse tombée nous apprenait quelque chose&#8239;», dit Nom du coauteur. «&#8239;Il suffisait de le noter.&#8239;»</p>
+                <p>La méthode est simple à décrire. Le robot regarde une personne saisir un objet deux fois, puis essaie seul. Chaque échec est rejoué la nuit dans une simulation, et au matin le robot a répété le même geste des milliers de fois.</p>
+                <p class="pull">«&#8239;Chaque tasse tombée nous apprenait quelque chose.&#8239;»<span>Nom du coauteur, membre de l’équipe</span></p>
+                <p>Le verre a été l’épreuve la plus dure. Les caméras qui mesurent la profondeur voient au travers, si bien que la plupart des robots tendent la main vers une tasse qui n’est pas là où ils la croient. Le robot de l’équipe déplace sa caméra de quelques centimètres et compare les deux images, comme on penche la tête pour juger d’une distance.</p>
+                <p>Selon Nom du directeur, le résultat a surpris le département. «&#8239;Nous avons des robots qui coûtent cent fois plus cher&#8239;», dit Nom du directeur. «&#8239;Aucun n’arrive à saisir un verre à pied.&#8239;»</p>
+                <p>L’argent du prix servira à acheter un second bras. Avec deux, l’équipe espère que les robots se relaieront&#8239;: l’un pose une tâche, l’autre l’apprend, puis ils échangent.</p>
+                <p>L’équipe est invitée à présenter ses travaux à une conférence internationale l’an prochain. D’ici là, le bras reste sur un établi près de la fenêtre du laboratoire, où il s’entraîne toutes les nuits.</p>
+                <p>Tout le monde dans l’équipe n’étudie pas la robotique. Nom du coauteur vient du département de physique, après un cours d’optique, et a écrit le simulateur où le robot passe désormais ses nuits. «&#8239;Je n’avais jamais touché un robot&#8239;», dit Nom du coauteur. «&#8239;Mais je savais comment la lumière se courbe dans le verre, et ça a compté.&#8239;»</p>
+                <p>Le jury a aussi relevé le faible coût du projet. Hormis le bras et la caméra, l’équipe a utilisé les pièces du tiroir de rechange du laboratoire et des logiciels libres. La liste complète, jusqu’au prix de chaque vis, est publiée avec l’article, pour que d’autres étudiants puissent construire le même robot.</p>
+                <p>Nom du directeur assure que c’était voulu. «&#8239;Un résultat qui ne marche que dans un laboratoire au gros budget ne sert pas à grand monde&#8239;», dit Nom du directeur. «&#8239;Nous voulions quelque chose qu’une école puisse reproduire.&#8239;»</p>
+                <p>Plusieurs établissements se sont déjà manifestés. Un collège près du port prévoit de construire son propre bras au printemps, avec une visite de l’équipe chaque mois.</p>
+                <p>Prochaine épreuve&#8239;: une cuisine. «&#8239;Les tasses, c’est facile à côté d’un évier plein de vaisselle&#8239;», dit Votre Nom. «&#8239;Mais c’est là qu’un robot aiderait vraiment quelqu’un.&#8239;»</p>
+                <p>«&#8239;Il ne s’ennuie jamais&#8239;», ajoute Votre Nom. «&#8239;C’est la seule chose qu’il fait mieux que nous.&#8239;»</p>
+                <h5 class="bh">Aussi sur le campus</h5>
+                <p class="bi"><b>Le club de robotique recrute.</b> Le club étudiant se réunit le jeudi à 19&#8239;h au bâtiment d’ingénierie. Aucune expérience requise&#8239;: le club fournit outils et pièces.</p>
+                <p class="bi"><b>Visites du laboratoire samedi.</b> Le laboratoire de robotique ouvre de 14&#8239;h à 16&#8239;h pendant la journée portes ouvertes du musée. Les visiteurs pourront apprendre eux-mêmes une tâche au bras.</p>
+                <p class="bi"><b>Lire l’article.</b> L’article de l’équipe, avec la liste complète des pièces, est en ligne sur le site de l’université.</p>
+              </div>
+              <aside class="side2">
+                <div class="photo photo2"><span class="cup"></span><span class="arm"></span></div>
+                <p class="cap">Le bras se referme sur un verre, l’objet qui a arrêté la plupart des robots en finale. <b>PHOTO DE LA RÉDACTION</b></p>
+                <div class="box">
+                  <h4>Comment il apprend</h4>
+                  <ol>
+                    <li>Regarder une personne faire la tâche deux fois.</li>
+                    <li>Essayer, et noter où ça échoue.</li>
+                    <li>Rejouer les échecs en simulation la nuit.</li>
+                    <li>Réessayer le lendemain matin.</li>
+                  </ol>
+                </div>
+                <div class="box nums">
+                  <h4>En chiffres</h4>
+                  <p><b>40</b> universités en finale</p>
+                  <p><b>2</b> démonstrations par tâche</p>
+                  <p><b>78&#8239;%</b> de saisies réussies sur le verre</p>
+                </div>
+                <div class="box">
+                  <h4>L’équipe</h4>
+                  <p><b>Votre Nom</b> · méthode et robot</p>
+                  <p><b>Nom du coauteur</b> · simulation</p>
+                  <p><b>Nom du directeur</b> · laboratoire de robotique</p>
+                </div>
+              </aside>
+            </div>
+            <div class="ad">Portes ouvertes au musée des sciences<small>Samedi 10&#8239;h–17&#8239;h · Venez voir le robot primé · Entrée libre</small></div>
+          </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="conference" data-label="Conférence" lang="fr" data-slug="conference" data-bind="staple" data-tabs="2:y:Fig. 2|2:b:Tab. 1|3:p:Réf.">
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <div class="arx">arXiv:2611.04817v1 [cs.RO] 24 Nov 2026</div>
+            <span class="pen" style="right:78px;top:20px;transform:rotate(-3deg)">v3 · au directeur avant vendredi</span>
+            <span class="pen" style="right:8px;top:560px;transform:rotate(-7deg);font-size:22px;text-align:center">pourquoi<br>40k&#8239;?</span>
+            <div class="t">Titre de votre article&#8239;: une proposition qui dit ce que fait la méthode</div>
+            <div class="au"><span>Votre Nom<sup>1</sup></span><span>Nom du coauteur<sup>2</sup></span><span>Nom du directeur<sup>1</sup></span></div>
+            <div class="af"><sup>1</sup>Votre Université &nbsp;&nbsp; <sup>2</sup>Laboratoire partenaire</div>
+            <div class="em">{you, advisor}@example.edu</div>
+            <figure class="teaser">
+              <div class="panels">
+                <div class="ph input"><b></b><i></i></div>
+                <div class="ph blur"><b></b><b></b><i></i></div>
+                <div class="ph"><b></b><i></i></div>
+                <div class="ph ref"><b></b><i></i></div>
+              </div>
+              <div class="labs"><span>Entrée</span><span>Méthode [12]</span><span>Notre méthode</span><span>Référence</span></div>
+              <figcaption><b>Figure 1.</b> Mettez ici l’image qui résume votre article. Le lecteur qui prend l’impression la regarde avant tout le reste&#8239;; dites donc quoi comparer&#8239;: la méthode [12] brouille la pince quand elle s’approche du verre, alors que la nôtre garde la pince et le verre nets.</figcaption>
+            </figure>
+            <div class="cols">
+              <div class="h abs-h">Résumé</div>
+              <p class="abs">Remplacez ce paragraphe par votre résumé. Le lecteur qui ramasse cette impression sur le bureau lit le titre, ce paragraphe et la figure 1, et souvent rien d’autre&#8239;: donnez donc tout l’article en cinq phrases — le problème, pourquoi les méthodes actuelles échouent, votre idée, comment vous l’avez testée et le meilleur résultat. Par exemple&#8239;: <mark class="hm">les planificateurs de saisie entraînés sur des objets opaques ratent les objets transparents</mark>, car les capteurs de profondeur voient au travers. Nous prédisons la profondeur à partir de deux vues et d’un court mouvement de la pince, et entraînons le planificateur sur 40k scènes simulées. Sur deux bancs d’essai réels, la réussite sur la verrerie passe de 41&#8239;% à <span class="pc">78&#8239;%</span>, sans perte de vitesse.</p>
+              <div class="h">1. Introduction</div>
+              <p>Cette page est la première d’un article tel qu’il sort de l’imprimante. Elle suit la mise en page habituelle des conférences en deux colonnes&#8239;: un bloc de titre centré, une figure sur toute la largeur, puis le résumé et le texte en deux colonnes justifiées, en romain de dix points. La ligne dans la marge de gauche est le tampon qu’arXiv ajoute à chaque prépublication&#8239;; gardez-la une fois l’article public.</p>
+              <p>Ouvrez l’introduction sur la tâche et sur ce qu’elle représente pour quelqu’un d’extérieur à votre laboratoire. Nommez ensuite le manque&#8239;: ce que supposent les méthodes actuelles, et le cas où cette hypothèse tombe. <span class="pu">Un échec concret, comme la pince floue de la figure 1,</span> en dit plus qu’un paragraphe d’adjectifs.</p>
+              <p>Ensuite, <mark class="hm">énoncez l’idée clé en une phrase qu’un étudiant de première année pourrait répéter</mark>. Dites ce que vous avez changé, pas seulement ce que vous avez obtenu. Si la méthode a un nom, présentez-le ici et gardez le même dans chaque figure, tableau et légende, pour qu’un lecteur qui file au tableau 2 sache quelle ligne est la vôtre.</p>
+              <p>Terminez l’introduction par les contributions, en général sous forme de courte liste&#8239;:</p>
+              <ul>
+                <li>Une méthode qui fait mieux une chose précise, énoncée en une ligne.</li>
+                <li>Un jeu de données ou un banc d’essai, si vous en avez construit un, avec sa taille.</li>
+                <li>Des expériences sur au moins deux bancs d’essai, et une ablation qui retire chaque élément tour à tour.</li>
+              </ul>
+              <p>Donnez le lien vers le code et les données tel qu’il paraîtra à l’impression, par exemple github.com/your-name/your-project, pour qu’un lecteur muni du papier puisse le retrouver.</p>
+              <div class="h">2. Travaux connexes</div>
+              <p>Regroupez les travaux antérieurs par idée plutôt que par année. Pour chaque groupe, une phrase sur ce qu’il fait et une sur ce qui distingue votre travail [3, 7, 12]. Les citations restent des numéros entre crochets&#8239;; la liste complète figure à la fin.</p>
+              <p><i>Apprendre à saisir.</i> Les premiers systèmes appariaient des modèles d’objets à des images de profondeur [4, 9]. Les planificateurs appris [2, 15] ont remplacé les modèles par des réseaux entraînés sur des millions de saisies, mais ils lisent toujours la profondeur du même capteur, là précisément où les objets transparents échouent.</p>
+              <p><i>Complétion de profondeur.</i> Une autre famille de travaux répare l’image de profondeur avant la planification [6, 11, 18]. Ces méthodes exigent un fond propre et plusieurs secondes par image, ce qui exclut la boucle fermée que nous étudions. Notre modèle traite au contraire le mouvement de la pince comme une seconde vue&#8239;: il ne demande aucune caméra supplémentaire et tourne dans la boucle de commande au rythme du planificateur.</p>
+              <div class="h">3. Méthode</div>
+              <p>Ouvrez la méthode par une vue d’ensemble qui suit une figure&#8239;: ce qui entre, ce qui sort, et les deux ou trois étapes entre les deux. Donnez ensuite à chaque étape sa sous-section, dans l’ordre de la figure, pour qu’un lecteur puisse garder un doigt sur la figure 2.</p>
+              <p>Définissez chaque symbole à sa première apparition. Pour deux images <i>I</i><sub>1</sub> et <i>I</i><sub>2</sub> prises à un court mouvement <i>T</i> de la pince d’écart, le réseau prédit une carte de profondeur <i>D</i> pour la première&#8239;; l’entraînement minimise l’erreur photométrique après projection d’une image dans l’autre, plus un terme de lissage pondéré par <i>λ</i>. Écrivez la perte complète dans une équation numérotée, pour que la suite puisse y renvoyer.</p>
+              <p>Précisez ce qui est fixé et ce qui est appris. Un relecteur sur papier ne peut pas cliquer vers votre code&#8239;: le texte seul doit suffire à reconstruire la méthode.</p>
+            </div>
+            <div class="pg">1</div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <figure class="pipe">
+              <div class="pipe-row">
+                <div class="pb img">I<sub>1</sub>, I<sub>2</sub><small>deux images</small></div><div class="pa">→</div>
+                <div class="pb">Réseau de profondeur<small>encodeur partagé</small></div><div class="pa">→</div>
+                <div class="pb">Profondeur <i>D</i><small>par pixel</small></div><div class="pa">→</div>
+                <div class="pb">Planificateur<small>pose 6-DoF</small></div>
+              </div>
+              <div class="loop">le mouvement suivant <i>T</i> de la pince donne la paire d’images suivante</div>
+              <figcaption><b>Figure 2.</b> Vue d’ensemble de la méthode. Deux images prises à un court mouvement de la pince d’écart passent par un encodeur partagé&#8239;; la profondeur prédite va à un planificateur de saisie standard, dont le mouvement suivant fournit la paire d’images suivante.</figcaption>
+            </figure>
+            <div class="cols">
+              <div class="h">3.1. La profondeur par le mouvement de la pince</div>
+              <p>Pour deux images <i>I</i><sub>1</sub> et <i>I</i><sub>2</sub> et le mouvement connu <i>T</i> qui les sépare, le réseau prédit une carte de profondeur <i>D</i> pour la première. Nous projetons <i>I</i><sub>2</sub> dans la première vue avec <i>D</i> et <i>T</i> et entraînons sur la différence photométrique, sans profondeur de référence&#8239;:</p>
+              <div class="eq"><i>L</i> = <i>L</i><sub>photo</sub> + <i>λ</i> <i>L</i><sub>smooth</sub><span>(1)</span></div>
+              <p>Ici, <i>L</i><sub>smooth</sub> pénalise les gradients de profondeur là où l’image est uniforme, et <i>λ</i> = 0,1 dans toutes les expériences. Les surfaces transparentes cassent le terme photométrique, car l’arrière-plan bouge derrière elles&#8239;; nous masquons les pixels dont l’erreur reste forte dans les deux sens de projection.</p>
+              <div class="h">3.2. Fermer la boucle</div>
+              <p>Le planificateur propose une saisie à partir de <i>D</i>, et la pince avance de 2&#8239;cm vers elle avant la prédiction suivante. Chaque pas fournit donc gratuitement une nouvelle paire d’images, et la profondeur s’affine à mesure que la pince approche.</p>
+              <div class="h">4. Expériences</div>
+              <p>Nous testons sur deux bancs d’essai réels, avec 12 objets transparents et 20 opaques, 200 saisies par méthode et par configuration. Une saisie réussit quand l’objet est soulevé de 10&#8239;cm et tenu trois secondes.</p>
+              <table class="bt">
+                <caption><b>Tableau 1.</b> Taux de réussite (%) et temps par prédiction. Meilleurs résultats en gras.</caption>
+                <thead><tr><th>Méthode</th><th>Verre</th><th>Opaque</th><th>ms</th></tr></thead>
+                <tbody><tr><td>Planificateur seul [2]</td><td>41,2</td><td>88,0</td><td><b>32</b></td></tr><tr><td>Complétion [6]</td><td>63,5</td><td>86,1</td><td>410</td></tr><tr><td>Deux caméras [11]</td><td>70,1</td><td>88,4</td><td>58</td></tr><tr><td>Nôtre</td><td><b>78,4</b></td><td><b>89,2</b></td><td>35</td></tr></tbody>
+              </table>
+              <p>Le tableau 1 donne le résultat principal. Le planificateur seul échoue sur la plupart des verres&#8239;; la complétion de profondeur aide, mais reste trop lente pour la boucle fermée. Notre méthode atteint 78,4&#8239;% sur le verre, presque à la vitesse du planificateur seul, sans pénaliser les objets opaques.</p>
+              <p><i>Ablations.</i> Sans le masque, la réussite sur le verre tombe à 66&#8239;%&#8239;; remplacer le mouvement de la pince par une seconde caméra fixe coûte 8 points, car la base fixe est trop courte de près.</p>
+            </div>
+            <div class="pg">2</div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <div class="cols">
+              <p>Les échecs se répartissent en deux groupes&#8239;: les pieds fins des verres à vin, que le réseau lisse, et les objets placés devant un miroir, où la projection trouve une surface cohérente mais fausse. Les deux figurent dans la vidéo supplémentaire.</p>
+              <div class="h">5. Conclusion</div>
+              <p>Dites ce que vous avez montré et ce que cela ne couvre pas encore. En un paragraphe&#8239;: la méthode, le meilleur chiffre, la principale limite et l’étape suivante qu’un lecteur pourrait franchir. Ne recopiez pas le résumé mot pour mot.</p>
+              <p><b>Remerciements.</b> Remerciez les personnes et les financements qui ont rendu ce travail possible, et quiconque vous a prêté un robot.</p>
+              <div class="h">Références</div>
+              <ol class="rl">
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasping transparent objects. In Proc. ICCV, pages 1–9, 2014.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on depth from camera motion. In Proc. ICRA, pages 38–46, 2019.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on closed-loop grasp planning. In Proc. CoRL, pages 75–83, 2024.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on depth completion for robots. In Proc. RSS, pages 112–120, 2017.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on self-supervised depth. IEEE Robotics and Automation Letters, pages 149–157, 2022.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on household manipulation benchmarks. In Proc. ECCV, pages 186–194, 2015.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on learning from demonstrations. In Proc. IROS, pages 223–231, 2020.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on visual servoing. In Advances in NeurIPS, pages 260–268, 2025.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasp quality networks. In Proc. ICCV, pages 297–305, 2018.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on simulation-to-real transfer. In Proc. ICRA, pages 34–42, 2023.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on active perception. In Proc. CoRL, pages 71–79, 2016.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on photometric losses. In Proc. RSS, pages 108–116, 2021.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on tactile feedback in grasping. IEEE Robotics and Automation Letters, pages 145–153, 2014.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on multi-view stereo. In Proc. ECCV, pages 182–190, 2019.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on object pose estimation. In Proc. IROS, pages 219–227, 2024.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on policy learning from video. In Advances in NeurIPS, pages 256–264, 2017.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasping transparent objects. In Proc. ICCV, pages 293–301, 2022.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on depth from camera motion. In Proc. ICRA, pages 30–38, 2015.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on closed-loop grasp planning. In Proc. CoRL, pages 67–75, 2020.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on depth completion for robots. In Proc. RSS, pages 104–112, 2025.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on self-supervised depth. IEEE Robotics and Automation Letters, pages 141–149, 2018.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on household manipulation benchmarks. In Proc. ECCV, pages 178–186, 2023.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on learning from demonstrations. In Proc. IROS, pages 215–223, 2016.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on visual servoing. In Advances in NeurIPS, pages 252–260, 2021.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasp quality networks. In Proc. ICCV, pages 289–297, 2014.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on simulation-to-real transfer. In Proc. ICRA, pages 26–34, 2019.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on active perception. In Proc. CoRL, pages 63–71, 2024.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on photometric losses. In Proc. RSS, pages 100–108, 2017.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on tactile feedback in grasping. IEEE Robotics and Automation Letters, pages 137–145, 2022.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on multi-view stereo. In Proc. ECCV, pages 174–182, 2015.</li>
+                  </ol>
+            </div>
+            <div class="pg">3</div>
+        </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="journal" data-label="Revue" lang="fr" data-slug="journal" data-bind="clip">
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <span class="pen" style="left:150px;top:40px;transform:rotate(-2deg)">accepté · imprimer 3 exemplaires</span>
+            <div class="top"><span class="kind">Article</span><span class="doi">https://doi.org/10.0000/example-2026-0001</span></div>
+            <div class="t">Le titre de votre article, avec une seule majuscule, comme le composerait une revue</div>
+            <div class="au">Votre Nom<sup>1</sup>, Nom du coauteur<sup>2</sup>, Second coauteur<sup>1,2</sup> &amp; Nom du directeur<sup>1</sup> ✉</div>
+            <div class="lead">
+              <div class="meta"><span><b>Reçu&#8239;:</b>3 mars 2026</span><span><b>Accepté&#8239;:</b>9 octobre 2026</span><span><b>Publié en ligne&#8239;:</b>24 novembre 2026</span><span class="chk">Vérifier les mises à jour</span></div>
+              <p class="sum">Les revues de ce style s’ouvrent sur un paragraphe de synthèse en gras d’environ deux cents mots, écrit pour tout scientifique et pas seulement pour votre domaine. Le contexte tient dans les deux premières phrases, le problème ouvert dans la troisième. Dites ensuite ce que vous avez trouvé, comment, et pourquoi cela change ce que le domaine peut faire. Ni abréviations ni citations ici&#8239;: un lecteur qui s’arrête là doit pouvoir dire à un collègue ce que montre l’article. Les robots qui apprennent de quelques démonstrations échouent encore sur les objets transparents et réfléchissants, nombreux dans une vraie cuisine. Nous montrons ici que <mark class="hm">le mouvement de la pince du robot suffit à retrouver la profondeur manquante</mark>, ce qui porte la réussite sur la verrerie de 41&#8239;% à 78&#8239;%.</p>
+            </div>
+            <div class="cols">
+              <p class="first">Cette feuille montre la première page d’un article de revue dans le style à deux colonnes de Nature et des revues semblables. Le titre court sur toute la page dans une linéale épaisse, les auteurs suivent, et les dates de soumission et d’acceptation se logent dans l’étroite marge à côté de la synthèse.</p>
+              <p>Le texte principal commence ensuite sans intertitre. Écrivez les premiers paragraphes pour un lecteur d’un domaine voisin&#8239;: ce que l’on savait, ce qui manquait et ce que vous vouliez tester. Ces revues ne numérotent rien dans le texte principal&#8239;; les sections portent de courts intertitres en gras.</p>
+              <div class="h">Apprendre une saisie en deux démonstrations</div>
+              <p class="first">Décrivez d’abord l’approche avec des mots et gardez les équations pour les Méthodes, à la fin. Une figure qui montre toute la chaîne sur un exemple (fig. 1a) épargne une page de description.</p>
+              <p>Donnez le résultat principal avec son incertitude, par exemple <mark class="hm">un taux de réussite de 78 ± 4&#8239;% sur cinq séries</mark> contre 41 ± 6&#8239;% pour la meilleure méthode de comparaison (fig. 1b), et dites de combien d’essais vient chaque chiffre.</p>
+              <p>Un paragraphe, une idée. Ces revues coupent sévèrement les textes trop longs, donc tout ce dont un spécialiste a besoin mais pas un lecteur général — hyperparamètres, liste complète des méthodes comparées, matériel — va dans les Méthodes, aussi longues qu’il le faut. Qui veut reconstruire le robot doit tout y trouver sans fouiller le texte principal.</p>
+              <figure>
+                <svg viewBox="0 0 330 150" role="img" aria-label="Two-panel chart">
+                  <text x="2" y="12" font-family="Libre Franklin, Arial" font-weight="800" font-size="12" fill="#1d1b18">a</text>
+                  <text x="172" y="12" font-family="Libre Franklin, Arial" font-weight="800" font-size="12" fill="#1d1b18">b</text>
+                  <g stroke="#8d877c" stroke-width=".8"><line x1="18" y1="128" x2="160" y2="128"/><line x1="18" y1="20" x2="18" y2="128"/><line x1="188" y1="128" x2="326" y2="128"/><line x1="188" y1="20" x2="188" y2="128"/></g>
+                  <g fill="#b3ada2"><rect x="24" y="86" width="9" height="42"/><rect x="47" y="70" width="9" height="58"/><rect x="70" y="92" width="9" height="36"/><rect x="93" y="60" width="9" height="68"/><rect x="116" y="96" width="9" height="32"/><rect x="139" y="78" width="9" height="50"/></g>
+                  <g fill="#3b6c9a"><rect x="33" y="44" width="9" height="84"/><rect x="56" y="36" width="9" height="92"/><rect x="79" y="50" width="9" height="78"/><rect x="102" y="30" width="9" height="98"/><rect x="125" y="56" width="9" height="72"/><rect x="148" y="40" width="9" height="88"/></g>
+                  <polyline points="196,110 228,96 260,88 292,84 320,82" fill="none" stroke="#b3ada2" stroke-width="2"/>
+                  <polyline points="196,96 228,64 260,46 292,38 320,34" fill="none" stroke="#3b6c9a" stroke-width="2"/>
+                  <g fill="#3b6c9a"><circle cx="196" cy="96" r="2.6"/><circle cx="228" cy="64" r="2.6"/><circle cx="260" cy="46" r="2.6"/><circle cx="292" cy="38" r="2.6"/><circle cx="320" cy="34" r="2.6"/></g>
+                  <g font-family="Libre Franklin, Arial" font-size="8" fill="#5e584e"><text x="20" y="142">tasse · bol · bouteille · mug · vase · bocal</text><text x="196" y="142">1</text><text x="228" y="142">2</text><text x="260" y="142">4</text><text x="292" y="142">8</text><text x="316" y="142">16</text></g>
+                </svg>
+                <figcaption><b>Fig. 1 | Apprendre une saisie en deux démonstrations.</b> <b>a</b>, Réussite sur six types de verrerie pour la méthode de comparaison (gris) et la nôtre (bleu). <b>b</b>, Réussite selon le nombre de démonstrations. Barres d’erreur omises ici&#8239;; donnez l’écart-type sur cinq séries dans la vraie figure.</figcaption>
+              </figure>
+              <div class="h">Là où elle échoue</div>
+              <p class="first">Un article qui montre ses limites inspire davantage confiance. Nommez les conditions où la méthode casse, avec un exemple de chacune dans les Extended Data. Notre modèle échoue encore devant les miroirs plus grands que le champ de vision de la pince, et sur les objets qui bougent pendant qu’elle approche.</p>
+              <p>Terminez le texte principal par ce que le résultat rend possible, en deux ou trois phrases, et laissez la comparaison détaillée avec les travaux antérieurs à la discussion.</p>
+              <div class="h">Perspectives</div>
+              <p class="first">La même idée devrait valoir pour tout robot capable de déplacer sa propre caméra. L’étape suivante est un robot qui apprend d’une seule démonstration filmée au téléphone, ce qui permettrait à chacun de lui apprendre un nouvel objet chez soi, sans capteur de profondeur ni laboratoire.</p>
+              <p>Finissez sur les limites de l’affirmation plutôt que sur un slogan&#8239;: ce que vous avez montré, sur quels robots et sous quel éclairage. Les lecteurs retiennent le dernier paragraphe&#8239;; faites-en un qu’ils puissent citer fidèlement.</p>
+            </div>
+            <div class="foot"><span>Nom de la revue | Vol. 000 | 24 novembre 2026</span><span>1</span></div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <div class="mh">Méthodes</div>
+            <div class="cols small">
+              <div class="h">Robot et capteurs</div>
+              <p class="first">Décrivez le matériel pour qu’un autre laboratoire puisse acheter ou construire le même montage&#8239;: le bras, la pince, la caméra et son emplacement, et l’ordinateur qui fait tourner le modèle. Donnez les références et la fréquence de commande, ici un bras à six axes avec une pince parallèle et une caméra de poignet à 30 images par seconde.</p>
+              <div class="h">Données d’entraînement</div>
+              <p class="first">Dites d’où vient chaque exemple d’entraînement et combien il y en a. Nous avons rendu 40&#8239;000 scènes avec 312 modèles d’objets, dont un tiers transparents, sous des éclairages et des fonds aléatoires.</p>
+              <p>Indiquez ce que vous avez exclu et pourquoi. Les scènes où l’objet était entièrement caché dans les deux vues ont été retirées avant l’entraînement, soit environ 3&#8239;% du total.</p>
+              <table class="bt">
+                <caption><b>Extended Data Tableau 1 | Réussite par classe d’objets.</b> Moyenne ± écart-type sur cinq séries de 40 saisies.</caption>
+                <thead><tr><th>Classe</th><th>Comparaison</th><th>Nôtre</th></tr></thead>
+                <tbody><tr><td>Tasse</td><td>44 ± 5</td><td>81 ± 3</td></tr><tr><td>Bol</td><td>52 ± 6</td><td>84 ± 4</td></tr><tr><td>Bouteille</td><td>36 ± 7</td><td>74 ± 5</td></tr><tr><td>Vase</td><td>30 ± 6</td><td>69 ± 6</td></tr></tbody>
+              </table>
+              <div class="h">Évaluation</div>
+              <p class="first">Définissez la réussite avant les expériences, et dites qui l’a jugée. Une saisie était réussie si l’objet était soulevé de 10&#8239;cm et tenu 3&#8239;s&#8239;; les essais étaient notés par une personne qui ignorait quelle méthode tournait.</p>
+              <div class="h">Statistiques</div>
+              <p class="first">Indiquez le test, le nombre de séries et ce que montrent les barres d’erreur. Les différences entre méthodes ont été évaluées par un test t apparié bilatéral sur les cinq séries.</p>
+              <div class="h">Synthèse des pratiques</div>
+              <p class="first">Beaucoup de revues demandent une liste de contrôle séparée sur les données, le code et les statistiques. Remplissez-la à la soumission et gardez des réponses cohérentes avec cette section.</p>
+            </div>
+            <div class="foot"><span>Nom de la revue | Vol. 000 | 24 novembre 2026</span><span>2</span></div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <div class="cols small">
+              <div class="h">Disponibilité des données</div>
+              <p class="first">Dites où télécharger les données et sous quelle licence, par exemple un dépôt public avec un identifiant pérenne. Les données qui ne peuvent pas être partagées doivent être nommées, avec la raison.</p>
+              <div class="h">Disponibilité du code</div>
+              <p class="first">Donnez le dépôt et la version exacte utilisée pour l’article, par exemple github.com/your-name/your-project, étiquette v1.0.</p>
+              <ol class="rl">
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>3</b>, 103–112 (2014).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>10</b>, 214–223 (2019).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on closed-loop grasp planning. <i>Journal Name</i> <b>17</b>, 325–334 (2024).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on depth completion for robots. <i>Journal Name</i> <b>24</b>, 436–445 (2017).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on self-supervised depth. <i>Journal Name</i> <b>31</b>, 547–556 (2022).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on household manipulation benchmarks. <i>Journal Name</i> <b>38</b>, 658–667 (2015).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on learning from demonstrations. <i>Journal Name</i> <b>5</b>, 769–778 (2020).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on visual servoing. <i>Journal Name</i> <b>12</b>, 880–889 (2025).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasp quality networks. <i>Journal Name</i> <b>19</b>, 991–1000 (2018).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on simulation-to-real transfer. <i>Journal Name</i> <b>26</b>, 202–211 (2023).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on active perception. <i>Journal Name</i> <b>33</b>, 313–322 (2016).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on photometric losses. <i>Journal Name</i> <b>40</b>, 424–433 (2021).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on tactile feedback in grasping. <i>Journal Name</i> <b>7</b>, 535–544 (2014).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on multi-view stereo. <i>Journal Name</i> <b>14</b>, 646–655 (2019).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on object pose estimation. <i>Journal Name</i> <b>21</b>, 757–766 (2024).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on policy learning from video. <i>Journal Name</i> <b>28</b>, 868–877 (2017).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>35</b>, 979–988 (2022).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>42</b>, 190–199 (2015).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on closed-loop grasp planning. <i>Journal Name</i> <b>9</b>, 301–310 (2020).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on depth completion for robots. <i>Journal Name</i> <b>16</b>, 412–421 (2025).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on self-supervised depth. <i>Journal Name</i> <b>23</b>, 523–532 (2018).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on household manipulation benchmarks. <i>Journal Name</i> <b>30</b>, 634–643 (2023).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on learning from demonstrations. <i>Journal Name</i> <b>37</b>, 745–754 (2016).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on visual servoing. <i>Journal Name</i> <b>4</b>, 856–865 (2021).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasp quality networks. <i>Journal Name</i> <b>11</b>, 967–976 (2014).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on simulation-to-real transfer. <i>Journal Name</i> <b>18</b>, 178–187 (2019).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on active perception. <i>Journal Name</i> <b>25</b>, 289–298 (2024).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on photometric losses. <i>Journal Name</i> <b>32</b>, 400–409 (2017).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on tactile feedback in grasping. <i>Journal Name</i> <b>39</b>, 511–520 (2022).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on multi-view stereo. <i>Journal Name</i> <b>6</b>, 622–631 (2015).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on object pose estimation. <i>Journal Name</i> <b>13</b>, 733–742 (2020).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on policy learning from video. <i>Journal Name</i> <b>20</b>, 844–853 (2025).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>27</b>, 955–964 (2018).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>34</b>, 166–175 (2023).</li>
+                  </ol>
+              <p class="bm"><b>Remerciements</b> Remerciez les personnes, les financeurs et les équipements.</p>
+              <p class="bm"><b>Contributions des auteurs</b> Y.N. a conçu la méthode et mené les expériences. C.N. a construit le banc robotique. A.N. a supervisé le projet. Tous les auteurs ont rédigé l’article.</p>
+              <p class="bm"><b>Intérêts concurrents</b> Les auteurs déclarent n’avoir aucun intérêt concurrent.</p>
+              <p class="bm"><b>Correspondance</b> à adresser à Nom du directeur.</p>
+            </div>
+            <div class="foot"><span>Nom de la revue | Vol. 000 | 24 novembre 2026</span><span>3</span></div>
+        </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="news" data-label="新聞" lang="ja" data-slug="news" data-bind="fold">
+        <div class="pp-frame">
+          <div class="pp-page pp-news">
+            <div class="head">
+              <div class="ear">きょうの天気 雨<br>最高 14° · 最低 9°</div>
+              <div class="mast">Your City Daily</div>
+              <div class="ear">夕刊<br>市内版</div>
+            </div>
+            <div class="dl"><span>第 12 巻 · 第 318 号</span><span>2026 年 11 月 24 日（火）</span><span>¥2.00</span></div>
+            <div class="kicker">キャンパス</div>
+            <div class="hl">見て覚える学生のロボット<br>全国大会で最優秀賞</div>
+            <p class="deck">あなたの名前さん（21）が、寄せ集めの部品で作ったロボットアームと安いウェブカメラで、40 大学のチームを破った。</p>
+            <div class="grid">
+              <div class="main">
+                <div class="photo"><span class="win"></span><span class="arm"></span><span class="hd p1"></span><span class="bd p1"></span><span class="hd p2"></span><span class="bd p2"></span></div>
+                <p class="cap">月曜、大学のロボット研究室でアームを試すあなたの名前さん（左）と共著者名さん。<b>本社撮影</b></p>
+                <div class="by">本紙記者 〇〇</div>
+                <div class="story">
+                  <p class="dc">あなたの名前さんの実験台にあるロボットは、見た目はぱっとしない。アルミのアームにウェブカメラ、テープでまとめた配線の束。それが先週、40 大学の出場作品を抑え、全国学生ロボットコンテストで最優秀賞に輝いた。</p>
+                  <p>「二回やって見せれば覚えるんです」と、〇〇大学 3 年のあなたの名前さんは話す。「それから自分でやってみて、失敗して、またやり直す。わたしがやったことの大半は、失敗のコストを下げることでした」</p>
+                  <p>審査員は、見たことのない物でもつかめる点を評価した。出場チームの大半がつかめなかったガラスのコップもその一つだ。手法をまとめた論文は、いま国際会議で査読中だという。</p>
+                  <p>大学のロボット研究室を率いる指導教員名さんによると、プロジェクトは夏休みの課題として始まった。「壊れたアームと一か月を学生に渡したんです」と指導教員名さん。「あなたの名前さんは、動くロボットと、まだ直っていないところの一覧を持って戻ってきました」</p>
+                  <p>すべてが計画どおりに進んだわけではない。決勝では最初の物を落とし、チームは 4 分でシステムを再起動しなければならなかった。「それも練習していたんです」とチームメイトの共著者名さん。「再起動だけは、うまくいくと確信していました」</p>
+                  <p>賞には研究費が付く。チームはこれで 2 台目のアームを作り、2 台のロボットが互いに練習できるようにするつもりだ。</p>
+                  <p>あなたの名前さんは古い港の近くで育ち、家は自転車の修理店を営んでいた。「自転車の修理と似ているんです」とあなたの名前さん。「どこが悪いかを見て、一度に一か所ずつ直す」</p>
+                  <p>チームは土曜、市の科学館でロボットを公開する。入場無料。</p>
+                  <p class="jump">4 面に続く</p>
+                </div>
+              </div>
+              <aside class="side">
+                <h4>短信</h4>
+                <div><h5>地下鉄 4 号線 港まで延伸</h5>延伸で駅が三つ増え、ラッシュ時は 6 分間隔で運行すると交通局が発表した。</div>
+                <div><h5>試験期間中 図書館が夜間開館</h5>中央図書館は月曜から試験期間中、深夜 0 時まで開館する。</div>
+                <div><h5>夜市が再開</h5>夏の護岸工事を終え、川沿いの屋台が金曜に再開する。</div>
+                <div class="wx">天気<strong>14° / 9°</strong>木曜まで雨、週末は晴れ。</div>
+              </aside>
+            </div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-news pp-news-in">
+            <div class="folio"><span>4</span><span class="fmast">Your City Daily</span><span>2026 年 11 月 24 日（火）</span></div>
+            <div class="kicker">キャンパス</div>
+            <div class="hl2">2 台目のアーム製作へ<br>ロボット同士で練習</div>
+            <div class="jumpfrom">1 面から続く · ロボット</div>
+            <div class="grid2">
+              <div class="story2">
+                <p class="dc">あなたの名前さんは、寮の部屋で中古のキットからアームの初号機を組み上げた。カメラは手首にテープで留めた。グリッパーは大学図書館で印刷した。図書館の 3D プリンターは、朝 9 時まで学生が無料で使える。</p>
+                <p>転機は 10 月に訪れた。ロボットを成功させようとするのをやめ、どう失敗するかを数え始めたのだ。「落としたコップの一つ一つが何かを教えてくれた」と共著者名さん。「それを書き留めるだけでよかった」</p>
+                <p>手法を言葉にするのは簡単だ。ロボットは人が物を二回持ち上げるのを見て、自分で試す。失敗はすべて夜のうちにコンピューターのシミュレーションで再現され、朝にはロボットが同じつかみ方を何千回も練習している。</p>
+                <p class="pull">「落としたコップの一つ一つが何かを教えてくれた」<span>チームメイト 共著者名さん</span></p>
+                <p>最大の難関はガラスだった。奥行きを測るカメラはガラスを素通りしてしまうため、たいていのロボットは、思っている場所にないコップへ手を伸ばす。チームのロボットは自分のカメラを数センチ動かし、二つの画像を比べる。人が首をかしげて距離をはかるのと同じだ。</p>
+                <p>指導教員名さんは、結果に学科も驚いたと話す。「この百倍もするロボットがあります」と指導教員名さん。「でも、ワイングラスを持ち上げられるものは一台もない」</p>
+                <p>賞金は 2 台目のアームに充てる。2 台あれば交代で練習できる、とチームは期待する。一台が課題を出し、もう一台が覚え、役を入れ替えるのだ。</p>
+                <p>チームは来年、国際会議で発表するよう招かれている。それまでアームはロボット研究室の窓際の作業台に置かれ、毎晩練習を続ける。</p>
+                <p>チーム全員がロボットを学んでいるわけではない。共著者名さんは光学の講義をきっかけに物理学科から加わり、ロボットがいま毎晩過ごしているシミュレーターを書いた。「ロボットには触ったこともなかった」と共著者名さん。「でも光がガラスでどう曲がるかは知っていた。それが効いたんです」</p>
+                <p>審査員は費用の安さにも目を留めた。アームとカメラ以外は、研究室の予備部品の引き出しにあった部品と無料のソフトウェアだけ。ねじ一本の値段まで載せた部品表は論文と一緒に公開され、ほかの学生も同じロボットを作れる。</p>
+                <p>指導教員名さんは、それが狙いだと言う。「予算の大きな研究室でしか成り立たない結果は、あまり役に立ちません」と指導教員名さん。「学校でもまねできるものを作りたかった」</p>
+                <p>すでにいくつかの学校から問い合わせがある。港の近くの中学校は春に自分たちのアームを作る予定で、チームが月に一度手伝いに行く。</p>
+                <p>次の課題は台所だ。「流しいっぱいの食器に比べたら、コップは簡単です」とあなたの名前さん。「でも、ロボットが本当に人の役に立つのはそこなんです」</p>
+                <p>「飽きることがないんです」とあなたの名前さんは付け加えた。「そこだけは、わたしたちより上ですね」</p>
+                <h5 class="bh">キャンパス短信</h5>
+                <p class="bi"><b>ロボット部が部員募集。</b>学生ロボット部は毎週木曜 19:00 から工学部棟で活動している。経験は不要で、工具と予備部品は部が用意する。</p>
+                <p class="bi"><b>土曜に研究室公開。</b>科学館のオープンデーに合わせ、ロボット研究室を 14:00 から 16:00 まで公開する。来場者は自分でアームに作業を教えることもできる。</p>
+                <p class="bi"><b>論文を読む。</b>部品表付きのチームの論文は、大学のウェブサイトで公開されている。</p>
+              </div>
+              <aside class="side2">
+                <div class="photo photo2"><span class="cup"></span><span class="arm"></span></div>
+                <p class="cap">決勝で多くのロボットを止めたガラスのコップをつかむアーム。<b>本社撮影</b></p>
+                <div class="box">
+                  <h4>覚え方</h4>
+                  <ol>
+                    <li>人が作業を二回するのを見る。</li>
+                    <li>やってみて、失敗した場所を記録する。</li>
+                    <li>夜のうちに失敗をシミュレーションで再現する。</li>
+                    <li>翌朝、もう一度やってみる。</li>
+                  </ol>
+                </div>
+                <div class="box nums">
+                  <h4>数字で見る</h4>
+                  <p><b>40</b> 大学が決勝に進出</p>
+                  <p><b>2</b> 回の手本で一つの作業</p>
+                  <p><b>78%</b> ガラス器のつかみ成功率</p>
+                </div>
+                <div class="box">
+                  <h4>チーム</h4>
+                  <p><b>あなたの名前</b> · 手法とロボット</p>
+                  <p><b>共著者名</b> · シミュレーション</p>
+                  <p><b>指導教員名</b> · ロボット研究室</p>
+                </div>
+              </aside>
+            </div>
+            <div class="ad">市立科学館 オープンデー<small>土曜 10:00–17:00 · 受賞ロボットを公開 · 入場無料</small></div>
+          </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="conference" data-label="会議論文" lang="ja" data-slug="conference" data-bind="staple" data-tabs="2:y:図 2|2:b:表 1|3:p:文献">
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <div class="arx">arXiv:2611.04817v1 [cs.RO] 24 Nov 2026</div>
+            <span class="pen" style="right:78px;top:20px;transform:rotate(-3deg)">v3 · 金曜までに先生へ</span>
+            <span class="pen" style="right:8px;top:560px;transform:rotate(-7deg);font-size:22px;text-align:center">なぜ<br>40k？</span>
+            <div class="t">論文タイトル：手法が何をするかを一文で言う</div>
+            <div class="au"><span>あなたの名前<sup>1</sup></span><span>共著者名<sup>2</sup></span><span>指導教員名<sup>1</sup></span></div>
+            <div class="af"><sup>1</sup>あなたの大学 &nbsp;&nbsp; <sup>2</sup>共同研究先</div>
+            <div class="em">{you, advisor}@example.edu</div>
+            <figure class="teaser">
+              <div class="panels">
+                <div class="ph input"><b></b><i></i></div>
+                <div class="ph blur"><b></b><b></b><i></i></div>
+                <div class="ph"><b></b><i></i></div>
+                <div class="ph ref"><b></b><i></i></div>
+              </div>
+              <div class="labs"><span>入力</span><span>ベースライン [12]</span><span>提案手法</span><span>参照</span></div>
+              <figcaption><b>図 1.</b> 論文をいちばんよく表す一枚をここに置く。印刷物を手に取った読者はまずこれを見るので、何を比べるのかをはっきり書く。ベースラインではグラスへ伸びるグリッパーがぶれるが、提案手法ではグリッパーもグラスも鮮明なまま残る。</figcaption>
+            </figure>
+            <div class="cols">
+              <div class="h abs-h">概要</div>
+              <p class="abs">この段落を自分の概要に置き換える。机からこの印刷物を手に取った読者は、タイトルとこの段落と図 1 を読み、たいていそれで終わる。だから論文全体を五文で書く。問題、既存手法が足りない理由、自分のアイデア、検証の方法、最も強い結果。たとえば、<mark class="hm">不透明な物体で学習したつかみ計画器は透明な物体を取り逃がす</mark>。深度センサーが透明な物体を素通りしてしまうからである。我々は二つの視点とグリッパーの短い動きから深度を推定し、4 万の模擬シーンで計画器を学習した。実機の二つのベンチマークで、ガラス器の成功率は速度を落とさずに 41% から <span class="pc">78%</span> に向上した。</p>
+              <div class="h">1. はじめに</div>
+              <p>このページは、プリンターから出てきたばかりの論文の 1 ページ目である。中央揃えのタイトル部、二段にまたがる図、そのあとに概要と両端揃えの二段組の本文が続く、よくある国際会議の体裁に従っている。左余白の一行は arXiv がすべてのプレプリントに付ける刻印で、論文を公開したら残しておく。</p>
+              <p>はじめにでは、まずタスクと、それが研究室の外の人にとってなぜ大事なのかを書く。次に空白を示す。既存手法が何を仮定しているのか、その仮定がどんな場合に崩れるのか。<span class="pu">図 1 のぶれたグリッパーのような具体的な失敗例ひとつは、</span>形容詞を並べた一段落よりも雄弁である。</p>
+              <p>続いて、<mark class="hm">核となるアイデアを、大学 1 年生でも言い直せる一文で述べる</mark>。何を達成したかだけでなく、何を変えたのかを書く。手法に名前があるならここで導入し、すべての図・表・キャプションで同じ名前を使う。そうすれば表 2 に直接飛んだ読者にも、どの行が自分の手法か分かる。</p>
+              <p>はじめにの最後に、貢献を短い箇条書きでまとめる。</p>
+              <ul>
+                <li>あることをより上手にこなす手法。一行で述べる。</li>
+                <li>データセットやベンチマークを作ったなら、その規模。</li>
+                <li>二つ以上のベンチマークでの実験と、各要素を一つずつ外すアブレーション。</li>
+              </ul>
+              <p>コードとデータへのリンクは、印刷されたときの形で書く。たとえば github.com/your-name/your-project。紙を持っている人でもたどれるように。</p>
+              <div class="h">2. 関連研究</div>
+              <p>先行研究は年代順ではなくアイデアごとにまとめる。各グループについて、何をしているかを一文、自分の研究がどう違うかを一文で書く [3, 7, 12]。引用は角括弧の番号のままにし、完全な一覧は論文の末尾に置く。</p>
+              <p><b>つかみの学習。</b>初期のシステムは物体モデルを深度画像と照合していた [4, 9]。学習ベースの計画器 [2, 15] は、数百万回のつかみで学習したネットワークでモデルを置き換えたが、深度は相変わらず同じセンサーから読んでおり、透明な物体はまさにそこで失敗する。</p>
+              <p><b>深度補完。</b>もう一つの流れは、計画の前に深度画像を修復する [6, 11, 18]。これらの手法はきれいな背景と 1 フレームあたり数秒を必要とし、我々が扱う閉ループの設定には使えない。我々のモデルは逆に、グリッパー自身の動きを第二の視点として扱う。追加のカメラは要らず、計画器と同じ周期で制御ループの中で動く。</p>
+              <div class="h">3. 手法</div>
+              <p>手法の節は、ある図に対応する概要から始める。何が入り、何が出て、その間にどんな二、三の段階があるのか。そのうえで各段階に小節を一つずつ、図と同じ順で割り当てる。読者が図 2 に指を置いたまま読めるように。</p>
+              <p>記号は初めて出てきたときに定義する。グリッパーの短い動き <i>T</i> を隔てて撮った 2 枚の画像 <i>I</i><sub>1</sub>、<i>I</i><sub>2</sub> が与えられたとき、ネットワークは 1 枚目の深度マップ <i>D</i> を予測する。学習では、一方の画像をもう一方へ射影したあとの輝度誤差に、<i>λ</i> で重み付けした平滑化項を加えたものを最小化する。損失の全体は番号付きの式で書き、後の節から参照できるように番号を残す。</p>
+              <p>何を固定し、何を学習するのかを明記する。紙で読む査読者はコードを開けないので、本文だけで手法を再現できなければならない。</p>
+            </div>
+            <div class="pg">1</div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <figure class="pipe">
+              <div class="pipe-row">
+                <div class="pb img">I<sub>1</sub>, I<sub>2</sub><small>2 枚の画像</small></div><div class="pa">→</div>
+                <div class="pb">深度ネットワーク<small>共有エンコーダ</small></div><div class="pa">→</div>
+                <div class="pb">深度 <i>D</i><small>画素ごと</small></div><div class="pa">→</div>
+                <div class="pb">つかみ計画器<small>6 自由度の姿勢</small></div>
+              </div>
+              <div class="loop">グリッパーの次の動き <i>T</i> が次の画像の組を生む</div>
+              <figcaption><b>図 2.</b> 手法の概要。グリッパーの短い動きを隔てて撮った 2 枚の画像が共有エンコーダを通る。予測した深度は既製のつかみ計画器に渡され、計画器の次の動きが次の画像の組をもたらす。</figcaption>
+            </figure>
+            <div class="cols">
+              <div class="h">3.1 グリッパーの動きから深度を得る</div>
+              <p>2 枚の画像 <i>I</i><sub>1</sub>、<i>I</i><sub>2</sub> と、その間の既知の動き <i>T</i> が与えられたとき、ネットワークは 1 枚目の深度マップ <i>D</i> を予測する。<i>D</i> と <i>T</i> を使って <i>I</i><sub>2</sub> を 1 枚目の視点へ射影し、輝度の差で学習するので、正解の深度は要らない。</p>
+              <div class="eq"><i>L</i> = <i>L</i><sub>photo</sub> + <i>λ</i> <i>L</i><sub>smooth</sub><span>(1)</span></div>
+              <p>ここで <i>L</i><sub>smooth</sub> は画像が平坦な場所で深度の勾配にペナルティを与え、すべての実験で <i>λ</i> = 0.1 とした。透明な面は背後の背景が動くため輝度項を壊す。射影の両方向で誤差が高いままの画素はマスクする。</p>
+              <div class="h">3.2 ループを閉じる</div>
+              <p>計画器は <i>D</i> からつかみを一つ提案し、グリッパーは次の予測の前にそちらへ 2 cm 進む。したがって各ステップで新しい画像の組がただで手に入り、グリッパーが物体に近づくほど深度は鮮明になる。</p>
+              <div class="h">4. 実験</div>
+              <p>実機の二つのベンチマークで、透明な物体 12 個と不透明な物体 20 個を使い、手法と設定ごとに 200 回つかんだ。物体を 10 cm 持ち上げて 3 秒保持できたら成功とする。</p>
+              <table class="bt">
+                <caption><b>表 1.</b> つかみの成功率（%）と予測 1 回あたりの時間。最良の結果を太字で示す。</caption>
+                <thead><tr><th>手法</th><th>ガラス</th><th>不透明</th><th>ms</th></tr></thead>
+                <tbody><tr><td>計画器のみ [2]</td><td>41.2</td><td>88.0</td><td><b>32</b></td></tr><tr><td>深度補完 [6]</td><td>63.5</td><td>86.1</td><td>410</td></tr><tr><td>2 台のカメラ [11]</td><td>70.1</td><td>88.4</td><td>58</td></tr><tr><td>提案手法</td><td><b>78.4</b></td><td><b>89.2</b></td><td>35</td></tr></tbody>
+              </table>
+              <p>表 1 に主な結果を示す。計画器だけではガラス器の大半で失敗する。深度補完は効果があるが、閉ループ制御には遅すぎる。提案手法はガラスで 78.4% に達し、速度は計画器単体とほぼ同じで、不透明な物体の成績も落とさない。</p>
+              <p><b>アブレーション。</b>マスクを外すとガラスの成功率は 66% に下がる。グリッパーの動きを固定した 2 台目のカメラに置き換えると 8 ポイント落ちる。近距離では固定の基線が短すぎるためである。</p>
+            </div>
+            <div class="pg">2</div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-conf">
+            <div class="cols">
+              <p>失敗は二種類に分かれる。ワイングラスの細い脚はネットワークがならしてしまい、鏡の前に置いた物体では、射影がつじつまの合う誤った面を見つけてしまう。どちらも補足動画に収めた。</p>
+              <div class="h">5. おわりに</div>
+              <p>何を示したのか、まだ何をカバーしていないのかを書く。一段落で、手法、最も強い数字、主な限界、そして読者が次に踏み出せる一歩。概要をそのまま繰り返さない。</p>
+              <p><b>謝辞。</b>この研究を可能にした人々と研究費、そしてロボットを貸してくれた人に感謝する。</p>
+              <div class="h">参考文献</div>
+              <ol class="rl">
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasping transparent objects. In Proc. ICCV, pages 1–9, 2014.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on depth from camera motion. In Proc. ICRA, pages 38–46, 2019.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on closed-loop grasp planning. In Proc. CoRL, pages 75–83, 2024.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on depth completion for robots. In Proc. RSS, pages 112–120, 2017.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on self-supervised depth. IEEE Robotics and Automation Letters, pages 149–157, 2022.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on household manipulation benchmarks. In Proc. ECCV, pages 186–194, 2015.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on learning from demonstrations. In Proc. IROS, pages 223–231, 2020.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on visual servoing. In Advances in NeurIPS, pages 260–268, 2025.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasp quality networks. In Proc. ICCV, pages 297–305, 2018.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on simulation-to-real transfer. In Proc. ICRA, pages 34–42, 2023.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on active perception. In Proc. CoRL, pages 71–79, 2016.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on photometric losses. In Proc. RSS, pages 108–116, 2021.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on tactile feedback in grasping. IEEE Robotics and Automation Letters, pages 145–153, 2014.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on multi-view stereo. In Proc. ECCV, pages 182–190, 2019.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on object pose estimation. In Proc. IROS, pages 219–227, 2024.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on policy learning from video. In Advances in NeurIPS, pages 256–264, 2017.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasping transparent objects. In Proc. ICCV, pages 293–301, 2022.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on depth from camera motion. In Proc. ICRA, pages 30–38, 2015.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on closed-loop grasp planning. In Proc. CoRL, pages 67–75, 2020.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on depth completion for robots. In Proc. RSS, pages 104–112, 2025.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on self-supervised depth. IEEE Robotics and Automation Letters, pages 141–149, 2018.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on household manipulation benchmarks. In Proc. ECCV, pages 178–186, 2023.</li>
+                    <li>G. Colleague, B. Researcher, and D. Engineer. A paper on learning from demonstrations. In Proc. IROS, pages 215–223, 2016.</li>
+                    <li>H. Reviewer, C. Scholar, and E. Student. A paper on visual servoing. In Advances in NeurIPS, pages 252–260, 2021.</li>
+                    <li>A. Author, D. Engineer, and F. Advisor. A paper on grasp quality networks. In Proc. ICCV, pages 289–297, 2014.</li>
+                    <li>B. Researcher, E. Student, and G. Colleague. A paper on simulation-to-real transfer. In Proc. ICRA, pages 26–34, 2019.</li>
+                    <li>C. Scholar, F. Advisor, and H. Reviewer. A paper on active perception. In Proc. CoRL, pages 63–71, 2024.</li>
+                    <li>D. Engineer, G. Colleague, and A. Author. A paper on photometric losses. In Proc. RSS, pages 100–108, 2017.</li>
+                    <li>E. Student, H. Reviewer, and B. Researcher. A paper on tactile feedback in grasping. IEEE Robotics and Automation Letters, pages 137–145, 2022.</li>
+                    <li>F. Advisor, A. Author, and C. Scholar. A paper on multi-view stereo. In Proc. ECCV, pages 174–182, 2015.</li>
+                  </ol>
+            </div>
+            <div class="pg">3</div>
+        </div>
+        </div>
+      </article>
+      <article class="pp-doc" data-l10n="journal" data-label="論文誌" lang="ja" data-slug="journal" data-bind="clip">
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <span class="pen" style="left:150px;top:40px;transform:rotate(-2deg)">採録 · 3 部印刷</span>
+            <div class="top"><span class="kind">論文</span><span class="doi">https://doi.org/10.0000/example-2026-0001</span></div>
+            <div class="t">論文のタイトルは、論文誌が組むように文で書く</div>
+            <div class="au">あなたの名前<sup>1</sup>、共著者名<sup>2</sup>、第二共著者<sup>1,2</sup>、指導教員名<sup>1</sup> ✉</div>
+            <div class="lead">
+              <div class="meta"><span><b>受付：</b>2026 年 3 月 3 日</span><span><b>採録：</b>2026 年 10 月 9 日</span><span><b>オンライン公開：</b>2026 年 11 月 24 日</span><span class="chk">更新を確認</span></div>
+              <p class="sum">この形式の論文誌は、二百語ほどの太字の要約段落で始まる。自分の分野の人だけでなく、あらゆる科学者に向けて書く。最初の二文で背景を、三文目で未解決の問題を示す。そのうえで、何を見つけ、どう見つけ、それがなぜ分野の人にできることを変えるのかを述べる。ここでは略語も引用も使わない。この段落だけを読んだ読者でも、論文が何を示したかを同僚に説明できるようにする。少数の手本から学ぶロボットは、本物の台所にあふれる透明な物体や光を反射する物体で、いまも失敗する。本論文では、<mark class="hm">ロボット自身のグリッパーの動きだけで、欠けた深度を取り戻せる</mark>ことを示し、ガラス器のつかみ成功率を 41% から 78% に高めた。</p>
+            </div>
+            <div class="cols">
+              <p class="first">この紙は、Nature などの論文誌が使う二段組の形式で、論文の 1 ページ目を示している。タイトルは太いゴシックでページ幅いっぱいに組み、著者がそれに続き、投稿日と採録日は要約段落の横の細い余白に置く。</p>
+              <p>本文はそのあと見出しなしで始まる。最初の数段落は隣の分野の読者に向けて書く。何が分かっていて、何が欠けていて、何を確かめようとしたのか。この形式の論文誌は本文に番号を振らず、節には短い太字の見出しだけを付ける。</p>
+              <div class="h">2 回の手本でつかみ方を覚える</div>
+              <p class="first">手法はまず言葉で説明し、式は末尾の「手法」にまわす。一つの例で流れ全体を見せる図（図 1a）があれば、説明が 1 ページ分短くなる。</p>
+              <p>主な結果は不確かさとともに報告する。たとえば<mark class="hm">5 回の実行で成功率 78 ± 4%</mark>、最も強いベースラインは 41 ± 6%（図 1b）のように。それぞれの数字が何回の試行から来たのかも書く。</p>
+              <p>一つの段落には一つの論点。この形式の論文誌は長すぎる本文を大胆に削るので、専門家には必要でも一般の読者には要らないもの、たとえばハイパーパラメータ、比較手法の完全な一覧、ハードウェアは「手法」に入れる。そこでは必要なだけ長く書ける。ロボットを再現したい読者は、本文を探さなくてもそこですべてを見つけられるべきだ。</p>
+              <figure>
+                <svg viewBox="0 0 330 150" role="img" aria-label="Two-panel chart">
+                  <text x="2" y="12" font-family="Libre Franklin, Arial" font-weight="800" font-size="12" fill="#1d1b18">a</text>
+                  <text x="172" y="12" font-family="Libre Franklin, Arial" font-weight="800" font-size="12" fill="#1d1b18">b</text>
+                  <g stroke="#8d877c" stroke-width=".8"><line x1="18" y1="128" x2="160" y2="128"/><line x1="18" y1="20" x2="18" y2="128"/><line x1="188" y1="128" x2="326" y2="128"/><line x1="188" y1="20" x2="188" y2="128"/></g>
+                  <g fill="#b3ada2"><rect x="24" y="86" width="9" height="42"/><rect x="47" y="70" width="9" height="58"/><rect x="70" y="92" width="9" height="36"/><rect x="93" y="60" width="9" height="68"/><rect x="116" y="96" width="9" height="32"/><rect x="139" y="78" width="9" height="50"/></g>
+                  <g fill="#3b6c9a"><rect x="33" y="44" width="9" height="84"/><rect x="56" y="36" width="9" height="92"/><rect x="79" y="50" width="9" height="78"/><rect x="102" y="30" width="9" height="98"/><rect x="125" y="56" width="9" height="72"/><rect x="148" y="40" width="9" height="88"/></g>
+                  <polyline points="196,110 228,96 260,88 292,84 320,82" fill="none" stroke="#b3ada2" stroke-width="2"/>
+                  <polyline points="196,96 228,64 260,46 292,38 320,34" fill="none" stroke="#3b6c9a" stroke-width="2"/>
+                  <g fill="#3b6c9a"><circle cx="196" cy="96" r="2.6"/><circle cx="228" cy="64" r="2.6"/><circle cx="260" cy="46" r="2.6"/><circle cx="292" cy="38" r="2.6"/><circle cx="320" cy="34" r="2.6"/></g>
+                  <g font-family="Libre Franklin, Arial, 'Hiragino Sans'" font-size="8" fill="#5e584e"><text x="20" y="142">コップ · ボウル · 瓶 · マグ · 花瓶 · 広口瓶</text><text x="196" y="142">1</text><text x="228" y="142">2</text><text x="260" y="142">4</text><text x="292" y="142">8</text><text x="316" y="142">16</text></g>
+                </svg>
+                <figcaption><b>図 1 | 2 回の手本でつかみ方を覚える。</b><b>a</b>、6 種類のガラス器におけるベースライン（灰）と提案手法（青）の成功率。<b>b</b>、手本の回数に対する成功率。ここでは誤差棒を省いた。実際の図では 5 回の実行の標準偏差を示す。</figcaption>
+              </figure>
+              <div class="h">どこで失敗するか</div>
+              <p class="first">限界を見せる論文ほど、読者は信頼する。手法が破綻する条件を挙げ、それぞれの例を Extended Data に一つずつ示す。我々のモデルは、グリッパーの視野より大きな鏡の前や、グリッパーが近づく間に動く物体では、いまも失敗する。</p>
+              <p>本文の最後には、この結果が次に何を可能にするかを二、三文で書く。先行研究との詳しい比較は考察にまわす。</p>
+              <div class="h">展望</div>
+              <p class="first">同じ考え方は、自分のカメラを動かせるロボットならどれにも使えるはずだ。次の一歩は、スマートフォンで撮った一回の手本から学ぶロボットである。そうなれば誰でも、深度センサーも研究室もなしに、家で新しい物を教えられる。</p>
+              <p>最後はスローガンではなく、主張の限界で締めくくる。何を示したのか、どのロボットで、どんな照明の下で。読者は最後の段落を覚えているので、正確に引用できる段落にする。</p>
+            </div>
+            <div class="foot"><span>論文誌名 | 第 000 巻 | 2026 年 11 月 24 日</span><span>1</span></div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <div class="mh">手法</div>
+            <div class="cols small">
+              <div class="h">ロボットとセンサー</div>
+              <p class="first">ほかの研究室が同じ装置を買うか作れるように、ハードウェアを記述する。アーム、グリッパー、カメラとその取り付け位置、モデルを動かす計算機。型番と制御周期も書く。ここでは平行グリッパーと毎秒 30 フレームの手首カメラを備えた 6 軸アームである。</p>
+              <div class="h">学習データ</div>
+              <p class="first">学習データの一つ一つがどこから来て、全部でいくつあるのかを書く。我々は 312 個の物体モデルで 40,000 のシーンをレンダリングした。その三分の一は透明な物体で、照明と背景は無作為に変えた。</p>
+              <p>何を除外したのか、なぜなのかも書く。両方の視点で物体が完全に隠れたシーンは学習前に取り除いた。全体の約 3% である。</p>
+              <table class="bt">
+                <caption><b>Extended Data 表 1 | 物体の種類ごとの成功率。</b>40 回のつかみを 5 回実行した平均 ± 標準偏差。</caption>
+                <thead><tr><th>種類</th><th>ベースライン</th><th>提案手法</th></tr></thead>
+                <tbody><tr><td>コップ</td><td>44 ± 5</td><td>81 ± 3</td></tr><tr><td>ボウル</td><td>52 ± 6</td><td>84 ± 4</td></tr><tr><td>瓶</td><td>36 ± 7</td><td>74 ± 5</td></tr><tr><td>花瓶</td><td>30 ± 6</td><td>69 ± 6</td></tr></tbody>
+              </table>
+              <div class="h">評価</div>
+              <p class="first">成功の定義は実験の前に決め、誰が判定したのかを書く。物体を 10 cm 持ち上げて 3 秒保持できたら成功とし、試行はどの手法が動いているかを知らない人が採点した。</p>
+              <div class="h">統計</div>
+              <p class="first">検定の種類、実行回数、誤差棒が何を表すかを報告する。手法間の差は、5 回の実行にわたる両側の対応のある t 検定で調べた。</p>
+              <div class="h">報告の要約</div>
+              <p class="first">多くの論文誌は、データ、コード、統計についてのチェックリストを別に求める。投稿時に記入し、回答をこの節と一致させておく。</p>
+            </div>
+            <div class="foot"><span>論文誌名 | 第 000 巻 | 2026 年 11 月 24 日</span><span>2</span></div>
+        </div>
+        </div>
+        <div class="pp-frame">
+          <div class="pp-page pp-jour">
+            <div class="cols small">
+              <div class="h">データの入手方法</div>
+              <p class="first">データをどこから、どのライセンスでダウンロードできるかを書く。たとえば永続的な識別子をもつ公開リポジトリ。共有できないデータは、その旨と理由を書く。</p>
+              <div class="h">コードの入手方法</div>
+              <p class="first">リポジトリと、論文で使った正確なバージョンを示す。たとえば github.com/your-name/your-project のタグ v1.0。</p>
+              <ol class="rl">
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>3</b>, 103–112 (2014).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>10</b>, 214–223 (2019).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on closed-loop grasp planning. <i>Journal Name</i> <b>17</b>, 325–334 (2024).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on depth completion for robots. <i>Journal Name</i> <b>24</b>, 436–445 (2017).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on self-supervised depth. <i>Journal Name</i> <b>31</b>, 547–556 (2022).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on household manipulation benchmarks. <i>Journal Name</i> <b>38</b>, 658–667 (2015).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on learning from demonstrations. <i>Journal Name</i> <b>5</b>, 769–778 (2020).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on visual servoing. <i>Journal Name</i> <b>12</b>, 880–889 (2025).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasp quality networks. <i>Journal Name</i> <b>19</b>, 991–1000 (2018).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on simulation-to-real transfer. <i>Journal Name</i> <b>26</b>, 202–211 (2023).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on active perception. <i>Journal Name</i> <b>33</b>, 313–322 (2016).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on photometric losses. <i>Journal Name</i> <b>40</b>, 424–433 (2021).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on tactile feedback in grasping. <i>Journal Name</i> <b>7</b>, 535–544 (2014).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on multi-view stereo. <i>Journal Name</i> <b>14</b>, 646–655 (2019).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on object pose estimation. <i>Journal Name</i> <b>21</b>, 757–766 (2024).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on policy learning from video. <i>Journal Name</i> <b>28</b>, 868–877 (2017).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>35</b>, 979–988 (2022).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>42</b>, 190–199 (2015).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on closed-loop grasp planning. <i>Journal Name</i> <b>9</b>, 301–310 (2020).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on depth completion for robots. <i>Journal Name</i> <b>16</b>, 412–421 (2025).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on self-supervised depth. <i>Journal Name</i> <b>23</b>, 523–532 (2018).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on household manipulation benchmarks. <i>Journal Name</i> <b>30</b>, 634–643 (2023).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on learning from demonstrations. <i>Journal Name</i> <b>37</b>, 745–754 (2016).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on visual servoing. <i>Journal Name</i> <b>4</b>, 856–865 (2021).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasp quality networks. <i>Journal Name</i> <b>11</b>, 967–976 (2014).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on simulation-to-real transfer. <i>Journal Name</i> <b>18</b>, 178–187 (2019).</li>
+                    <li>Scholar, C., Advisor, F. &amp; Reviewer, H. A paper on active perception. <i>Journal Name</i> <b>25</b>, 289–298 (2024).</li>
+                    <li>Engineer, D., Colleague, G. &amp; Author, A. A paper on photometric losses. <i>Journal Name</i> <b>32</b>, 400–409 (2017).</li>
+                    <li>Student, E., Reviewer, H. &amp; Researcher, B. A paper on tactile feedback in grasping. <i>Journal Name</i> <b>39</b>, 511–520 (2022).</li>
+                    <li>Advisor, F., Author, A. &amp; Scholar, C. A paper on multi-view stereo. <i>Journal Name</i> <b>6</b>, 622–631 (2015).</li>
+                    <li>Colleague, G., Researcher, B. &amp; Engineer, D. A paper on object pose estimation. <i>Journal Name</i> <b>13</b>, 733–742 (2020).</li>
+                    <li>Reviewer, H., Scholar, C. &amp; Student, E. A paper on policy learning from video. <i>Journal Name</i> <b>20</b>, 844–853 (2025).</li>
+                    <li>Author, A., Engineer, D. &amp; Advisor, F. A paper on grasping transparent objects. <i>Journal Name</i> <b>27</b>, 955–964 (2018).</li>
+                    <li>Researcher, B., Student, E. &amp; Colleague, G. A paper on depth from camera motion. <i>Journal Name</i> <b>34</b>, 166–175 (2023).</li>
+                  </ol>
+              <p class="bm"><b>謝辞</b> 協力してくれた人、資金提供者、施設に感謝する。</p>
+              <p class="bm"><b>著者の貢献</b> Y.N. が手法を設計し、実験を行った。C.N. がロボットの環境を構築した。A.N. がプロジェクトを指導した。全著者が論文を執筆した。</p>
+              <p class="bm"><b>利益相反</b> 著者らは利益相反がないことを宣言する。</p>
+              <p class="bm"><b>連絡先</b> 指導教員名。</p>
+            </div>
+            <div class="foot"><span>論文誌名 | 第 000 巻 | 2026 年 11 月 24 日</span><span>3</span></div>
         </div>
         </div>
       </article>
@@ -817,13 +1939,38 @@
       真实的留言也可以写在 assets/messages/messages.html（几个 li，这个文件夹不进 Git），个人模式加载时整份换进下面的列表。
       一条都不写：红灯不亮，点它只"嘀"一声。
     -->
-    <ol class="messages">
+    <ol class="messages" data-l10n="messages">
       <li data-when="Tuesday, 9:14 PM"><blockquote>Hi, it's Advisor Name. I just finished your draft. The part where you counted every failure is the best thing in it. Whoever gets you next is lucky. Call me back.</blockquote>
         <p class="from"><b>Advisor Name</b>, Professor, University Name</p></li>
       <li data-when="Friday, 6:02 PM"><blockquote>Hey, it's Coauthor Name. The demo worked on the first try, in front of everyone. I owe you a coffee. Actually, two.</blockquote>
         <p class="from"><b>Coauthor Name</b>, Research Scientist, Lab Name</p></li>
       <li data-when="Monday, 8:30 AM"><blockquote>Morning, Manager Name here. Your write-up saved the team a week. I'm sending it to everyone. Talk soon.</blockquote>
         <p class="from"><b>Manager Name</b>, Engineering Lead, Company Name</p></li>
+    </ol>
+    <!-- 同样三条留言的中文、法文、日文版本（访客选了哪种界面语言就放哪份；只写一种语言的话，删掉这几份就行） -->
+    <ol class="messages" data-l10n="messages" lang="zh-CN">
+      <li data-when="周二 晚上 9:14"><blockquote>喂，我是导师。你的初稿我刚看完，你把每一次失败都记下来的那部分，是全文写得最好的。谁接下来招到你，是谁的运气。给我回个电话。</blockquote>
+        <p class="from"><b>导师姓名</b>，某某大学教授</p></li>
+      <li data-when="周五 傍晚 6:02"><blockquote>嘿，是我，合作者。演示一次就成功了，当着所有人的面。我欠你一杯咖啡，不对，两杯。</blockquote>
+        <p class="from"><b>合作者姓名</b>，某某实验室研究员</p></li>
+      <li data-when="周一 早上 8:30"><blockquote>早，我是经理。你写的那份总结给团队省了一个星期，我正在转给所有人。回头聊。</blockquote>
+        <p class="from"><b>经理姓名</b>，某某公司工程负责人</p></li>
+    </ol>
+    <ol class="messages" data-l10n="messages" lang="fr">
+      <li data-when="Mardi, 21 h 14"><blockquote>Bonjour, c’est votre directeur de recherche. Je viens de finir votre brouillon. Le passage où vous comptez chaque échec, c’est ce qu’il y a de mieux. Celui qui vous recrutera aura de la chance. Rappelez-moi.</blockquote>
+        <p class="from"><b>Nom du directeur</b>, professeur, Nom de l’université</p></li>
+      <li data-when="Vendredi, 18 h 02"><blockquote>Salut, c’est ton coauteur. La démo a marché du premier coup, devant tout le monde. Je te dois un café. Deux, en fait.</blockquote>
+        <p class="from"><b>Nom du coauteur</b>, chercheur, Nom du laboratoire</p></li>
+      <li data-when="Lundi, 8 h 30"><blockquote>Bonjour, c’est votre responsable. Votre compte rendu a fait gagner une semaine à l’équipe. Je l’envoie à tout le monde. À bientôt.</blockquote>
+        <p class="from"><b>Nom du responsable</b>, responsable technique, Nom de l’entreprise</p></li>
+    </ol>
+    <ol class="messages" data-l10n="messages" lang="ja">
+      <li data-when="火曜 午後 9:14"><blockquote>もしもし、指導教員です。草稿、いま読み終えました。失敗を一つずつ数えたところが、いちばんいい。次にあなたを迎えるところは幸運ですね。折り返し電話をください。</blockquote>
+        <p class="from"><b>指導教員名</b>、〇〇大学 教授</p></li>
+      <li data-when="金曜 午後 6:02"><blockquote>やあ、共著者です。デモ、みんなの前で一発で動いたよ。コーヒーおごるね。いや、二杯。</blockquote>
+        <p class="from"><b>共著者名</b>、〇〇研究所 研究員</p></li>
+      <li data-when="月曜 午前 8:30"><blockquote>おはよう、マネージャーです。あなたのまとめのおかげで、チームは一週間助かりました。全員に回しておきます。また話しましょう。</blockquote>
+        <p class="from"><b>マネージャー名</b>、〇〇社 エンジニアリング責任者</p></li>
     </ol>
     <!--
       电话留言：访客在 3D 版里点桌上的转盘电话写一段话，发到你的邮箱（js/phone.js）。action 填表单服务给的地址：
@@ -835,13 +1982,13 @@
     -->
     <div id="leave-message">
       <form class="leave-message" action="https://formspree.io/f/your-form-id" method="POST">
-        <p>Leave a message</p>
-        <textarea name="message" rows="3" maxlength="1200" required aria-label="Your message"></textarea>
-        <input name="from" maxlength="160" placeholder="Your name, and how to reach you (optional)" aria-label="Your name, and how to reach you">
+        <p data-i18n="form.title">Leave a message</p>
+        <textarea name="message" rows="3" maxlength="1200" required aria-label="Your message" data-i18n-attr="aria-label:form.message"></textarea>
+        <input name="from" maxlength="160" placeholder="Your name, and how to reach you (optional)" aria-label="Your name, and how to reach you" data-i18n-attr="placeholder:form.fromPlaceholder;aria-label:form.from">
         <input class="lm-trap" type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button type="submit">Send</button>
+        <button type="submit" data-i18n="form.send">Send</button>
       </form>
-      <p class="message-line-note">This template has no connected inbox. <a href="?room=1#phone">Try the desk phone demo</a></p>
+      <p class="message-line-note" data-i18n-html="form.note">This template has no connected inbox. <a href="?room=1#phone">Try the desk phone demo</a></p>
     </div>
   </section>
 
@@ -851,7 +1998,7 @@
       下面是样例。真实的邮箱、电话也可以写在 assets/resume/contact.html（几个 li，这个文件夹不进 Git），
       js/main.js 加载时有这个文件就整份换进下面的列表；纯文字版和 3D 版（记事本、联系面板）看到的是同一份。
     -->
-    <ul class="links">
+    <ul class="links" data-l10n="links">
       <li><a href="https://github.com/your-name">GitHub</a> <span>@your-name</span></li>
       <li><a href="https://example.com">Website</a> <span>example.com</span></li>
       <li><a href="https://scholar.google.com/citations?view_op=search_authors&amp;hl=en">Google Scholar</a> <span>Find an author</span></li>
@@ -859,13 +2006,38 @@
       <li><a href="https://dblp.org/pers/">DBLP</a> <span>Author index</span></li>
       <li><a href="?plain=1#leave-message">Leave me a message</a> <span>Desk phone</span></li>
     </ul>
+    <!-- 中文、法文、日文版本：链接一样，只是说明的字换了语言 -->
+    <ul class="links" data-l10n="links" lang="zh-CN">
+      <li><a href="https://github.com/your-name">GitHub</a> <span>@your-name</span></li>
+      <li><a href="https://example.com">个人网站</a> <span>example.com</span></li>
+      <li><a href="https://scholar.google.com/citations?view_op=search_authors&amp;hl=zh-CN">Google 学术</a> <span>查找作者</span></li>
+      <li><a href="https://orcid.org/orcid-search/search">ORCID</a> <span>查找 iD</span></li>
+      <li><a href="https://dblp.org/pers/">DBLP</a> <span>作者索引</span></li>
+      <li><a href="?plain=1#leave-message">给我留言</a> <span>桌上的电话</span></li>
+    </ul>
+    <ul class="links" data-l10n="links" lang="fr">
+      <li><a href="https://github.com/your-name">GitHub</a> <span>@your-name</span></li>
+      <li><a href="https://example.com">Site web</a> <span>example.com</span></li>
+      <li><a href="https://scholar.google.com/citations?view_op=search_authors&amp;hl=fr">Google Scholar</a> <span>Chercher un auteur</span></li>
+      <li><a href="https://orcid.org/orcid-search/search">ORCID</a> <span>Chercher un iD</span></li>
+      <li><a href="https://dblp.org/pers/">DBLP</a> <span>Index des auteurs</span></li>
+      <li><a href="?plain=1#leave-message">Me laisser un message</a> <span>Téléphone du bureau</span></li>
+    </ul>
+    <ul class="links" data-l10n="links" lang="ja">
+      <li><a href="https://github.com/your-name">GitHub</a> <span>@your-name</span></li>
+      <li><a href="https://example.com">ウェブサイト</a> <span>example.com</span></li>
+      <li><a href="https://scholar.google.com/citations?view_op=search_authors&amp;hl=ja">Google Scholar</a> <span>著者を探す</span></li>
+      <li><a href="https://orcid.org/orcid-search/search">ORCID</a> <span>iD を探す</span></li>
+      <li><a href="https://dblp.org/pers/">DBLP</a> <span>著者索引</span></li>
+      <li><a href="?plain=1#leave-message">伝言を残す</a> <span>机の電話</span></li>
+    </ul>
   </section>
 
   <section id="credits">
     <h2>Credits</h2>
     <!-- 下面的列表由 node scripts/credits_html.mjs 生成（来自 assets/vendor/credits.json），别手改 -->
-    <p class="intro">The models in the desk room come from Sketchfab and Poly Haven and are used under their own licences; each entry lists the author, the original, the licence and how it was changed. The walls, desk and the remaining small objects are built with Blender scripts, and the wall almanac uses <a href="https://polyhaven.com/a/wood_table_001">Wood Table 001</a> from Poly Haven (CC0) with the <a href="assets/activity/octicons-license.txt">GitHub Octicon</a> (MIT). The rainy night outside the window is the real neighbourhood around Tokyo Tower: buildings and terrain from MLIT's PLATEAU 3D city model, streets, shops and trees from OpenStreetMap, distant facades cut from CC0 night photos; Tokyo Tower itself, the street furniture and the shop fronts are modelled by script. The 3D runs on <a href="https://threejs.org/">three.js</a> (MIT). Fonts: Cinzel, EB Garamond, Playfair Display, UnifrakturMaguntia and Caveat (SIL Open Font License).</p>
-    <p class="intro">The template features nine <a href="assets/photos-sample/SOURCES.txt">CC0 photographs of Tokyo</a> and six <a href="assets/posters-sample/SOURCES.txt">public-domain scientific prints</a>.</p>
+    <p class="intro" data-i18n-html="credits.intro1">The models in the desk room come from Sketchfab and Poly Haven and are used under their own licences; each entry lists the author, the original, the licence and how it was changed. The walls, desk and the remaining small objects are built with Blender scripts, and the wall almanac uses <a href="https://polyhaven.com/a/wood_table_001">Wood Table 001</a> from Poly Haven (CC0) with the <a href="assets/activity/octicons-license.txt">GitHub Octicon</a> (MIT). The rainy night outside the window is the real neighbourhood around Tokyo Tower: buildings and terrain from MLIT's PLATEAU 3D city model, streets, shops and trees from OpenStreetMap, distant facades cut from CC0 night photos; Tokyo Tower itself, the street furniture and the shop fronts are modelled by script. The 3D runs on <a href="https://threejs.org/">three.js</a> (MIT). Fonts: Cinzel, EB Garamond, Playfair Display, UnifrakturMaguntia and Caveat (SIL Open Font License).</p>
+    <p class="intro" data-i18n-html="credits.intro2">The template features nine <a href="assets/photos-sample/SOURCES.txt">CC0 photographs of Tokyo</a> and six <a href="assets/posters-sample/SOURCES.txt">public-domain scientific prints</a>.</p>
     <!-- credits:begin -->
     <ul class="credit-list">
       <li><a href="https://sketchfab.com/3d-models/persian-rug-fe13eecfc9b8405dab1fe76c5dd28a4c">Persian Rug</a> <span class="by">Nicholas Record · Sketchfab</span> <a class="lic" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
@@ -938,8 +2110,8 @@
         <p>The copy bundled with Blender, used to letter the shop signs outside the window (blender/sign_atlas.py); the font itself is not redistributed.</p></li>
     </ul>
     <!-- credits:end -->
-    <p class="intro">For the optional Street lights view, SceneCV used aerial imagery and map data from the <a href="https://maps.gsi.go.jp/development/ichiran.html">Geospatial Information Authority of Japan</a> to place tree cover, trace distant roads and shape building footprints. The <a href="https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/080326kbetsumpshiba">Tokyo Metropolitan Government’s Shiba Park plan</a> guided the park layout. Brightness from <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">NASA’s 2016 VIIRS night lights</a>, accessed through GIBS, guided the distant glow. SceneCV estimated the building heights and designed the lighting.</p>
-    <p class="intro">The full record is in <a href="assets/vendor/credits.json">credits.json</a>.</p>
+    <p class="intro" data-i18n-html="credits.intro3">For the optional Street lights view, SceneCV used aerial imagery and map data from the <a href="https://maps.gsi.go.jp/development/ichiran.html">Geospatial Information Authority of Japan</a> to place tree cover, trace distant roads and shape building footprints. The <a href="https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/080326kbetsumpshiba">Tokyo Metropolitan Government’s Shiba Park plan</a> guided the park layout. Brightness from <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">NASA’s 2016 VIIRS night lights</a>, accessed through GIBS, guided the distant glow. SceneCV estimated the building heights and designed the lighting.</p>
+    <p class="intro" data-i18n-html="credits.intro4">The full record is in <a href="assets/vendor/credits.json">credits.json</a>.</p>
   </section>
 </main>
 
@@ -965,14 +2137,14 @@
   <aside id="panel" class="panel" hidden></aside>
   <div id="help" class="help">
     <div id="window-compare" class="window-compare" hidden>
-      <div role="group" aria-label="窗景 / Window lighting" hidden>
-        <button type="button" data-window="original" aria-pressed="true">原版 <small>Original</small></button>
-        <button type="button" data-window="street" aria-pressed="false">街区照明 A <small>Street lights</small></button>
+      <div role="group" aria-label="Window lighting" data-i18n-attr="aria-label:wc.group" hidden>
+        <button type="button" data-window="original" aria-pressed="true" data-i18n="wc.original">Original</button>
+        <button type="button" data-window="street" aria-pressed="false" data-i18n="wc.street">Street lights A</button>
       </div>
-      <span role="status">正在加载街区照明… / Loading street lights…</span>
+      <span role="status" data-i18n="wc.loading">Loading street lights…</span>
     </div>
-    <span id="desk-help"><span class="if-mouse">Click</span><span class="if-touch">Tap</span> things to explore · <a id="window-link" href="#window">Look out the window</a> · <a href="?plain=1">Text version</a></span>
-    <span id="window-help" hidden>Drag to look around</span>
+    <span id="desk-help"><span class="if-mouse" data-i18n="help.click">Click things to explore</span><span class="if-touch" data-i18n="help.tap">Tap things to explore</span> · <a id="window-link" href="#window" data-i18n="help.window">Look out the window</a> · <a href="?plain=1" data-i18n="help.text">Text version</a></span>
+    <span id="window-help" hidden data-i18n="help.drag">Drag to look around</span>
   </div>
 </div>
 
